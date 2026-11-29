@@ -608,8 +608,8 @@
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
                         <StackPanel HorizontalAlignment="Stretch"
-                                    Spacing="18"
-                                    Margin="0,2,0,0">
+                                    Spacing="28"
+                                    Margin="0,4,0,0">
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="图标" Classes="fieldLabel" />
@@ -705,8 +705,8 @@
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
                         <StackPanel HorizontalAlignment="Stretch"
-                                    Spacing="18"
-                                    Margin="0,2,0,0">
+                                    Spacing="28"
+                                    Margin="0,4,0,0">
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="启动脚本" Classes="fieldLabel" />

@@ -30,7 +30,7 @@
 ## 颜色
 
 - 全部颜色由 `Theme/Palette.cs` 在运行时按系统强调色计算并注册成 `DynamicResource`；
-- **错误 / 警告色固定**（`ErrorFill*`、`ErrorTextBrush`、`Warning*`），不随主题变化，不要改；
+- 错误 / 警告色固定（`ErrorFill*`、`ErrorTextBrush`、`Warning*`），不随主题变化，不要改；
 - 常用：`SoftButtonBrush`（灰色胶囊）、`PanelFill*`（浮层 / 悬浮）、`DividerBrush`（1px 分隔线）、
   `AccentFill*` / `AccentTextBrush` / `AccentBorderBrush`、`OnFillTextBrush`（填充上的文字）。
 
@@ -57,7 +57,7 @@
 ## 弹窗层级
 
 - 页面内容放在 `MainWindow` 的 `ContentRoot` 里；
-- **所有弹窗都写在 `ContentRoot` 之外的根 `Panel` 中**（改名、删除版本、正版登录、`MessageCard`）；
+- 所有弹窗都写在 `ContentRoot` 之外的根 `Panel` 中（改名、删除版本、正版登录、`MessageCard`）；
 - 背景模糊是对 `ContentRoot` 施加 `BlurEffect`，所以弹窗本身不会被糊。新增弹窗时：
   1. 放在根 `Panel`、`ContentRoot` 之后；
   2. 把对应的 `IsXxxOpen` 加进 `MainWindow.OnViewModelPropertyChanged` 的属性过滤与 `overlayOpen` 判断。
@@ -68,7 +68,7 @@
 
 - 列表 / 栏目的进场统一用 `Views/EnterAnimation.cs`：
   `Play(items, startX, staggerMs, fadeMs, slideMs)`，只对已实现的行播放，长列表不会等待。
-- **先落定起始值，再挂过渡**：`Transitions` 先清空 → 设置 `Opacity` / transform 起点 → 再挂 `Transitions`
+- 先落定起始值，再挂过渡：`Transitions` 先清空 → 设置 `Opacity` / transform 起点 → 再挂 `Transitions`
   → 在 `DispatcherPriority.Background` 里设终点。顺序反过来会让“复位”本身播成一段动画，开头闪一下。
 - 同一轮里可能重复触发时，用自增 `revision` 只播最后一次（见 `LaunchView.QueueVersionContentAnimation`）。
 - 下拉 / 折叠箭头使用全局 `IconView.chevron`，展开时旋转 90°，带 150ms 过渡。

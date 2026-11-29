@@ -2,12 +2,12 @@
 
 ## 启动器目录 `NCL`
 
-固定放在**启动器 exe 同级**的 `NCL` 文件夹（`AppSettings.DataDirectory`），不写入注册表或用户配置目录。
+固定放在启动器 exe 同级的 `NCL` 文件夹（`AppSettings.DataDirectory`），不写入注册表或用户配置目录。
 
 | 路径 | 内容 |
 | --- | --- |
 | `NCL/settings.json` | 游戏目录、内存、Java、下载源、账号类型、外观等设置 |
-| `NCL/account.json` | 正版账号的刷新令牌、访问令牌、UUID、Xuid（**明文，请勿分享**） |
+| `NCL/account.json` | 正版账号的刷新令牌、访问令牌、UUID、Xuid（明文，请勿分享） |
 | `NCL/log/launcher-yyyy-MM-dd.log` | 按天分文件的运行日志，自动保留 7 天 |
 | `NCL/user/mods/<项目名>/` | 通过启动器下载的 Mod（本机资源库） |
 | `NCL/user/resourcepacks/<项目名>/` | 通过启动器下载的材质包 |

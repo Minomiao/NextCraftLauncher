@@ -176,6 +176,11 @@ public partial class DownloadView : UserControl
 
         var delay = TimeSpan.FromMilliseconds(index * 55);
 
+        // 先落定起始状态，再挂过渡，避免这一下复位被当成动画播放。
+        control.Transitions = null;
+        control.Opacity = 0;
+        control.Margin = new Thickness(-18, 0, 0, 0);
+
         control.Transitions = new Transitions
         {
             new DoubleTransition
@@ -191,9 +196,6 @@ public partial class DownloadView : UserControl
                 Delay = delay,
             },
         };
-
-        control.Opacity = 0;
-        control.Margin = new Thickness(-18, 0, 0, 0);
 
         Dispatcher.UIThread.Post(
             () =>

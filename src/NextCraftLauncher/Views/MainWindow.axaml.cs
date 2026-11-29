@@ -334,7 +334,12 @@ public partial class MainWindow : Window
     {
         _versionTitleHideTimer?.Stop();
 
+        // 先把起点落定，再挂过渡；否则标题会先淡出一次再淡入，看起来就是闪一下。
+        VersionTitle.Transitions = null;
+        _versionTitleTransform.Transitions = null;
         VersionTitle.IsVisible = true;
+        VersionTitle.Opacity = 0;
+        _versionTitleTransform.X = 16;
 
         var delay = TimeSpan.FromMilliseconds(120);
 
@@ -359,9 +364,6 @@ public partial class MainWindow : Window
                 Easing = new CubicEaseOut(),
             },
         };
-
-        VersionTitle.Opacity = 0;
-        _versionTitleTransform.X = 16;
 
         // 等这一轮渲染记下起始值，再设终点。
         var revision = ++_versionTitleRevision;

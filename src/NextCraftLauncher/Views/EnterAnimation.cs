@@ -30,6 +30,11 @@ internal static class EnterAnimation
             var delay = TimeSpan.FromMilliseconds(index++ * staggerMs);
             var slide = new TranslateTransform(startX, 0);
 
+            // 先落定起始状态，再挂过渡：否则这次复位会自己播成一段动画，开头闪一下。
+            control.Transitions = null;
+            control.RenderTransform = slide;
+            control.Opacity = 0;
+
             control.Transitions = new Transitions
             {
                 new DoubleTransition
@@ -50,10 +55,7 @@ internal static class EnterAnimation
                 },
             };
 
-            control.RenderTransform = slide;
-            control.Opacity = 0;
-
-            // 等这一轮渲染把初始值记下来，再设终点，过渡才会真正播放。
+            // 等这一轮渲染记下起始值，再设终点，过渡才会真正播放。
             Dispatcher.UIThread.Post(
                 () =>
                 {

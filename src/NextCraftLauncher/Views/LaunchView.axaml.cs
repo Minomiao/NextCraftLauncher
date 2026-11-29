@@ -176,6 +176,15 @@ public partial class LaunchView : UserControl
 
         // 淡入并轻微下移，避免列表直接弹出来。
         var slide = new TranslateTransform(0, -8);
+
+        // 先落定起始状态（面板此时还隐藏），再挂过渡，否则开头会闪一下。
+        IconOptionsPanel.Transitions = null;
+        IconOptionsPanel.RenderTransform = slide;
+        IconOptionsPanel.Opacity = 0;
+        IconOptionsPanel.IsVisible = true;
+        IconPickerChevron.Classes.Set("expanded", true);
+
+        IconOptionsPanel.Transitions = PanelFadeIn;
         slide.Transitions = new Transitions
         {
             new DoubleTransition
@@ -185,12 +194,6 @@ public partial class LaunchView : UserControl
                 Easing = new CubicEaseOut(),
             },
         };
-
-        IconOptionsPanel.Transitions = PanelFadeIn;
-        IconOptionsPanel.RenderTransform = slide;
-        IconOptionsPanel.Opacity = 0;
-        IconOptionsPanel.IsVisible = true;
-        IconPickerChevron.Classes.Set("expanded", true);
 
         // 等这一帧记下起始值，再设终点，过渡才会真正播放。
         Dispatcher.UIThread.Post(

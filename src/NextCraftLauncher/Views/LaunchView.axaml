@@ -646,6 +646,7 @@
                                 <Button Grid.Column="2"
                                         Content="重命名"
                                         Classes="action"
+                                        Margin="0,0,8,0"
                                         Command="{Binding BeginRenameVersionCommand}" />
                             </Grid>
 
@@ -655,7 +656,8 @@
                                 <TextBlock Text="文件夹" Classes="fieldLabel" />
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
-                                            Spacing="8">
+                                            Spacing="8"
+                                            HorizontalAlignment="Center">
                                     <Button Content="版本"
                                             Classes="action"
                                             Command="{Binding OpenVersionFolderCommand}" />
@@ -685,6 +687,7 @@
                                 <Button Grid.Column="2"
                                         Content="删除版本"
                                         Classes="action danger"
+                                        Margin="0,0,8,0"
                                         Command="{Binding RequestVersionDeleteCommand}"
                                         CommandParameter="{Binding VersionSettingsVersion}" />
                             </Grid>

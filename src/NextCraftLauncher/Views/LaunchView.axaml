@@ -573,15 +573,18 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
-                        <StackPanel Width="520"
+                        <StackPanel Width="500"
                                     HorizontalAlignment="Left"
-                                    Spacing="10">
+                                    Spacing="12"
+                                    Margin="0,2,0,0">
 
-                            <TextBlock Text="个性化" Classes="group" />
+                            <TextBlock Text="个性化" Classes="section" />
 
                             <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
                                 <TextBlock Text="图标" Classes="fieldLabel" />
                                 <ComboBox Grid.Column="1"
+                                          Width="280"
+                                          HorizontalAlignment="Left"
                                           Classes="toolbar"
                                           ItemsSource="{Binding VersionIconOptions}"
                                           SelectedIndex="{Binding SelectedVersionIconIndex}">
@@ -602,64 +605,74 @@
                                 </ComboBox>
                             </Grid>
 
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="修改版本名"
-                                        Classes="soft"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Command="{Binding BeginRenameVersionCommand}" />
-                            </StackPanel>
+                            <Button Content="修改版本名"
+                                    Classes="soft"
+                                    Height="32"
+                                    Padding="14,0"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding BeginRenameVersionCommand}" />
 
-                            <Border Classes="hline" Margin="0,8" />
+                            <Border Classes="hline" Margin="0,4" />
 
-                            <TextBlock Text="快捷方式" Classes="group" />
+                            <TextBlock Text="快捷方式" Classes="section" />
 
-                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
+                                  ColumnSpacing="8"
+                                  HorizontalAlignment="Left">
                                 <Button Content="版本文件夹"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="110"
                                         Padding="10,0"
                                         Command="{Binding OpenVersionFolderCommand}" />
                                 <Button Grid.Column="1"
                                         Content="存档文件夹"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="110"
                                         Padding="10,0"
                                         Command="{Binding OpenSavesFolderCommand}" />
                                 <Button Grid.Column="2"
                                         Content="Mod 文件夹"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="110"
                                         Padding="10,0"
                                         Command="{Binding OpenModsFolderCommand}" />
                                 <Button Grid.Column="3"
                                         Content="截图文件夹"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="110"
                                         Padding="10,0"
                                         Command="{Binding OpenScreenshotsFolderCommand}" />
                             </Grid>
 
-                            <Border Classes="hline" Margin="0,8" />
+                            <Border Classes="hline" Margin="0,4" />
 
-                            <TextBlock Text="高级管理" Classes="group" />
+                            <TextBlock Text="高级管理" Classes="section" />
 
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="Auto,Auto,Auto"
+                                  ColumnSpacing="8"
+                                  HorizontalAlignment="Left">
                                 <Button Content="导出启动脚本"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="120"
                                         Padding="14,0"
                                         Command="{Binding ExportLaunchScriptCommand}" />
                                 <Button Grid.Column="1"
                                         Content="补全文件"
                                         Classes="soft"
                                         Height="32"
+                                        MinWidth="120"
                                         Padding="14,0"
                                         Command="{Binding RepairVersionFilesCommand}" />
                                 <Button Grid.Column="2"
                                         Content="删除版本"
                                         Classes="danger"
                                         Height="32"
+                                        MinWidth="120"
                                         Padding="14,0"
                                         Command="{Binding RequestVersionDeleteCommand}"
                                         CommandParameter="{Binding VersionSettingsVersion}" />

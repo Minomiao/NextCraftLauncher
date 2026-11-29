@@ -16,8 +16,6 @@ public static class MicrosoftAuthProviders
     {
         if (!MicrosoftAuthSettings.IsConfigured) return null;
 
-        return MicrosoftAuthSettings.IsLegacyClient
-            ? new LegacyMicrosoftAuthProvider()
-            : new DeviceCodeMicrosoftAuthProvider(MicrosoftAuthSettings.ClientId!);
+        return new DeviceCodeMicrosoftAuthProvider(MicrosoftAuthSettings.ClientId!);
     }
 }

@@ -26,15 +26,6 @@ public sealed class DeviceCodeMicrosoftAuthProvider : IMicrosoftAuthProvider
 
     public string ClientId { get; }
 
-    public bool SupportsBrowserSignIn => false;
-
-    public string RedirectUri => string.Empty;
-
-    public string CreateAuthorizeUrl() =>
-        throw new NotSupportedException("该客户端只支持设备码登录。");
-
-    public LiveTokens? ParseRedirect(Uri url) => null;
-
     public Task<DeviceCodeInfo> RequestDeviceCodeAsync(CancellationToken cancellationToken) =>
         MicrosoftAuth.RequestDeviceCodeAsync(
             DeviceCodeUrl, ClientId, Scope, legacyResponseType: false, cancellationToken);

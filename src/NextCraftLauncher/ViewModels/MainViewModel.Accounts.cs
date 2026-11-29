@@ -68,9 +68,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void UseMicrosoftAccount() => IsMicrosoftAccount = true;
 
-    /// <summary>由视图提供的应用内登录窗口；为 <c>null</c> 时退回设备码登录。</summary>
-    public Func<CancellationToken, Task<MicrosoftSignInAttempt>>? MicrosoftSignInHandler { get; set; }
-
     /// <summary>没有配置客户端 ID 时，正版登录入口保持关闭。</summary>
     public bool CanUseMicrosoftLogin => MicrosoftAuthProviders.IsConfigured;
 
@@ -137,26 +134,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>优先用应用内登录窗口拿到 Live 令牌；窗口不可用时退回设备码流程。</summary>
+    /// <summary>用设备码完成登录；未配置客户端 ID 时不会走到这里。</summary>
     private async Task<LiveTokens?> WaitForLiveTokensAsync(CancellationToken cancellationToken)
     {
         var provider = MicrosoftAuthProviders.Current
                        ?? throw new InvalidOperationException("正版登录尚未配置客户端 ID。");
 
-        if (provider.SupportsBrowserSignIn && MicrosoftSignInHandler is { } signIn)
-        {
-            Status = "正在打开 Microsoft 登录窗口…";
-            var attempt = await signIn(cancellationToken);
-            if (attempt.Handled)
-            {
-                if (attempt.Tokens is null) Status = "已取消正版登录";
-                return attempt.Tokens;
-            }
-
-            LauncherLog.Warn("无法打开 Microsoft 登录窗口，改用设备码登录。");
-        }
-
-        // 没有 WebView2 运行时（或当前客户端不支持浏览器登录）时，用手机/浏览器输码登录。
         IsLoginDialogOpen = true;
         LoginStatusText = "正在获取登录代码…";
 

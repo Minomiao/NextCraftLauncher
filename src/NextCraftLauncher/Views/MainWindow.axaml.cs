@@ -130,35 +130,36 @@ public partial class MainWindow : Window
         BrandBackButton.RenderTransform = _backTransform;
         VersionTitle.RenderTransform = _versionTitleTransform;
 
-        // 改名对话框进场：遮罩淡入，卡片稍微上移并淡入。
-        VersionInputCard.RenderTransform = _versionInputTransform;
-        VersionInputOverlay.Transitions = new Transitions
+        // 改名对话框进场：与提示卡片一致的“斜着落下再放平”。
+        _versionInputTilt = new RotateTransform(-4.5)
         {
-            new DoubleTransition
+            Transitions = new Transitions
             {
-                Property = Visual.OpacityProperty,
-                Duration = TimeSpan.FromMilliseconds(180),
-                Easing = new CubicEaseOut(),
+                new DoubleTransition
+                {
+                    Property = RotateTransform.AngleProperty,
+                    Duration = TimeSpan.FromMilliseconds(560),
+                    Easing = new CubicEaseOut(),
+                },
             },
         };
-        VersionInputCard.Transitions = new Transitions
+        _versionInputOffset = new TranslateTransform(0, -28)
         {
-            new DoubleTransition
+            Transitions = new Transitions
             {
-                Property = Visual.OpacityProperty,
-                Duration = TimeSpan.FromMilliseconds(220),
-                Easing = new CubicEaseOut(),
+                new DoubleTransition
+                {
+                    Property = TranslateTransform.YProperty,
+                    Duration = TimeSpan.FromMilliseconds(560),
+                    Easing = new BackEaseOut(),
+                },
             },
         };
-        _versionInputTransform.Transitions = new Transitions
+        VersionInputCard.RenderTransform = new TransformGroup
         {
-            new DoubleTransition
-            {
-                Property = TranslateTransform.YProperty,
-                Duration = TimeSpan.FromMilliseconds(220),
-                Easing = new CubicEaseOut(),
-            },
+            Children = { _versionInputTilt, _versionInputOffset },
         };
+        VersionInputCard.RenderTransformOrigin = RelativePoint.Center;
         ApplyTitleBarState(_viewModel?.IsSubPageOpen == true);
 
         // 导航按钮所在区域支持左右拖拽切页（按下后再横向拖）。
@@ -227,7 +228,8 @@ public partial class MainWindow : Window
     private readonly TranslateTransform _brandTransform = new();
     private readonly TranslateTransform _backTransform = new();
     private readonly TranslateTransform _versionTitleTransform = new();
-    private readonly TranslateTransform _versionInputTransform = new();
+    private readonly RotateTransform _versionInputTilt;
+    private readonly TranslateTransform _versionInputOffset;
     private bool? _titleBarState;
     private DispatcherTimer? _titleBarTimer;
     private DispatcherTimer? _versionTitleHideTimer;
@@ -808,24 +810,21 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen) &&
-            _viewModel?.IsVersionInputDialogOpen == true)
+        if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen))
         {
-            VersionInputOverlay.Opacity = 0;
-            VersionInputCard.Opacity = 0;
-            _versionInputTransform.Y = 8;
+            var open = _viewModel?.IsVersionInputDialogOpen == true;
+            ApplyVersionInputDialog(open);
 
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    VersionInputOverlay.Opacity = 1;
-                    VersionInputCard.Opacity = 1;
-                    _versionInputTransform.Y = 0;
-
-                    VersionInputBox.Focus();
-                    VersionInputBox.CaretIndex = VersionInputBox.Text?.Length ?? 0;
-                },
-                DispatcherPriority.Background);
+            if (open)
+            {
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        VersionInputBox.Focus();
+                        VersionInputBox.CaretIndex = VersionInputBox.Text?.Length ?? 0;
+                    },
+                    DispatcherPriority.Background);
+            }
         }
 
         var overlayOpen = _viewModel?.IsMessageCardOpen == true ||
@@ -844,6 +843,17 @@ public partial class MainWindow : Window
         {
             ContentRoot.Effect = null;
         }
+    }
+
+    /// <summary>与提示卡片一致：打开时从倾斜 / 上移过渡到终态，关闭时直接复位隐藏。</summary>
+    private void ApplyVersionInputDialog(bool open)
+    {
+        VersionInputOverlay.IsVisible = open;
+
+        VersionInputOverlay.Opacity = open ? 1 : 0;
+        VersionInputCard.Opacity = open ? 1 : 0;
+        _versionInputOffset.Y = open ? 0 : -28;
+        _versionInputTilt.Angle = open ? 0 : -4.5;
     }
 
     /// <summary>改名对话框里按 Enter 直接确认。</summary>

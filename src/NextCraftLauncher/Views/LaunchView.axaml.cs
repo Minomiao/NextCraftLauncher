@@ -91,6 +91,8 @@ public partial class LaunchView : UserControl
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.Versions.CollectionChanged -= OnVersionsChanged;
+            _viewModel.VersionMods.CollectionChanged -= OnVersionModsChanged;
+            _viewModel.VersionResourcePacks.CollectionChanged -= OnVersionResourcePacksChanged;
             _viewModel.LaunchScriptSavePicker = null;
         }
 
@@ -101,6 +103,8 @@ public partial class LaunchView : UserControl
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.Versions.CollectionChanged += OnVersionsChanged;
+            _viewModel.VersionMods.CollectionChanged += OnVersionModsChanged;
+            _viewModel.VersionResourcePacks.CollectionChanged += OnVersionResourcePacksChanged;
             _viewModel.LaunchScriptSavePicker = PickLaunchScriptPathAsync;
             SnapAccountPill(animate: false);
         }
@@ -223,6 +227,53 @@ public partial class LaunchView : UserControl
 
         IconOptionsPanel.IsVisible = false;
         IconPickerChevron.Classes.Set("expanded", false);
+    }
+
+    /// <summary>Mod 列表换数据后，已实现的行按顺序进场。</summary>
+    private void OnVersionModsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_viewModel is
+            {
+                IsLaunchPageSelected: true,
+                IsVersionsSectionSelected: true,
+                IsVersionDetailOpen: true,
+                IsVersionModsSelected: true,
+            })
+        {
+            PlayContentEnter(VersionModsList);
+        }
+    }
+
+    /// <summary>材质包列表换数据后，已实现的行按顺序进场。</summary>
+    private void OnVersionResourcePacksChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_viewModel is
+            {
+                IsLaunchPageSelected: true,
+                IsVersionsSectionSelected: true,
+                IsVersionDetailOpen: true,
+                IsVersionResourcePacksSelected: true,
+            })
+        {
+            PlayContentEnter(VersionResourcePacksList);
+        }
+    }
+
+    /// <summary>先藏住列表，等容器生成后让可见的行逐行滑入，长列表也只动视口内的这些。</summary>
+    private void PlayContentEnter(ListBox list)
+    {
+        list.Opacity = 0;
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var rows = new List<Control>(EnterAnimation.RealizedRows(list));
+                if (rows.Count == 0) rows.Add(list);
+                EnterAnimation.Play(rows, 16, 30, 180, 220);
+
+                list.Opacity = 1;
+            },
+            DispatcherPriority.Background);
     }
 
     /// <summary>切换游戏文件夹后，右侧版本列表重新进场。</summary>

@@ -783,7 +783,8 @@
                         </Grid>
 
                         <Grid Grid.Row="1">
-                            <ListBox ItemsSource="{Binding VersionMods}"
+                            <ListBox x:Name="VersionModsList"
+                                     ItemsSource="{Binding VersionMods}"
                                      Background="Transparent"
                                      BorderThickness="0"
                                      Padding="0,0,14,0">
@@ -823,7 +824,8 @@
                         </Grid>
 
                         <Grid Grid.Row="1">
-                            <ListBox ItemsSource="{Binding VersionResourcePacks}"
+                            <ListBox x:Name="VersionResourcePacksList"
+                                     ItemsSource="{Binding VersionResourcePacks}"
                                      Background="Transparent"
                                      BorderThickness="0"
                                      Padding="0,0,14,0">

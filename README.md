@@ -1,45 +1,49 @@
 # Next Craft Launcher
 
-一个 Minecraft 启动器
-仍在制作中...
+一个 Windows 上的 Minecraft 启动器，仍在开发中。
 
 ## 功能
 
-- 下载 Minecraft 版本（正式版 / 快照 / 远古版本）
-- 安装 Fabric / Forge / NeoForge
-- 扫描 `.minecraft` 中的游戏版本，可切换或添加游戏目录，也能导入 PCL2 的启动设置
-- 支持 Microsoft 账户（正版）登录，也可使用离线账号
-- 自动识别已安装的 Java，并按版本需要下载对应的 Java 运行时
-- 从 Modrinth / CurseForge 搜索并下载单个 Mod，支持中文名检索
-- 下载源可在自动 / 官方 / BMCLAPI 之间切换
+- 扫描本地游戏目录，可切换或添加 `.minecraft`，也能导入 PCL2 的启动设置
+- 下载 Minecraft（正式版 / 快照 / 远古版本）与 Fabric / Forge / NeoForge
+- 自动识别已安装的 Java，缺失时下载对应的 Java 运行时
+- 从 Modrinth / CurseForge 搜索并下载 Mod 与材质包，支持中文名检索
+- 版本设置：图标、改名、文件夹、补全文件、导出启动脚本
+- 版本隔离，兼容 PCL2 的隔离配置
+- 主题色可选，明暗跟随系统
+
+## 正版登录
+
+当前构建没有内置可用的 Microsoft 应用 ID，点「登录」会提示「暂不可用」，离线账号不受影响。
+配置方式与审核要求见 [docs/auth.md](docs/auth.md)。
 
 ## 使用
 
-默认扫描 `%APPDATA%\.minecraft`，可在界面中修改路径。
+默认扫描 `%APPDATA%\.minecraft`，可以在界面里修改路径。
+设置、账号、日志与缓存保存在启动器同级的 `NCL` 文件夹，详见 [docs/data-directories.md](docs/data-directories.md)。
 
-配置与日志保存在启动器所在目录的 `NCL` 文件夹中：
+发布版自带 .NET 运行时，直接运行即可；从源码构建需要 .NET 10 SDK，见 [docs/build.md](docs/build.md)。
 
-- `NCL\settings.json`：游戏目录、内存、Java、下载源、账号类型与离线游戏名等设置
-- `NCL\account.json`：已登录的正版账号（名称与刷新令牌，请勿分享）
-- `NCL\log\`：运行日志，按天分文件，保留 7 天
-- `NCL\cache\`：可重建的缓存，包括版本清单、加载器版本列表、Forge 安装器等
-  - `NCL\cache\icons\`：界面图标的预渲染结果（`manifest.json` 记录版本、尺寸与角度）
-  - `NCL\cache\mods\icons\<平台>\<工程 ID>-<链接哈希>.<扩展名>`：Mod 图标
-  - `NCL\cache\mods\search\<平台>\<版本>_<加载器>_<关键词>-p<页码>.json`：Mod 搜索结果（48 小时内复用）
-  - `NCL\cache\mods\versions\<平台>\<工程 ID>.json`：Mod 文件列表（48 小时内复用）
-  - `NCL\cache\mods\aliases.json`：中文名查询结果
-  - Mod 缓存（图标 / 搜索 / 文件列表）总量不超过 500 MB，超出后按最后写入时间清理最旧的文件
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [架构](docs/architecture.md) | 解决方案结构、版本扫描与启动、下载等子系统 |
+| [构建与发布](docs/build.md) | 开发构建、单文件发布、环境变量 |
+| [数据目录](docs/data-directories.md) | `NCL` 与游戏目录里各个文件 |
+| [正版登录](docs/auth.md) | 设备码流程与 client ID 审核 |
+| [界面规范](docs/ui.md) | 字号、颜色、按钮样式、动画、弹窗层级 |
+| [版本设置页](docs/version-settings.md) | 各分栏的内容与数据来源 |
 
 ## 参考
 
-开发过程中参考了 [PCL2](https://github.com/Meloong-Git/PCL)（Plain Craft Launcher 2）的
-交互与实现思路，包括资源下载页的分区方式、下载源之间切换与超时的策略，
-以及 Mod 搜索与图标的加载流程。
+开发过程中参考了 [PCL2](https://github.com/Meloong-Git/PCL)（Plain Craft Launcher 2）的交互与实现思路，
+包括资源下载页的分区方式、下载源切换与超时策略，以及 Mod 搜索与图标的加载流程。
+本项目为独立实现，不包含 PCL 的代码或数据文件。
 
-本项目为独立实现，不包含 PCL 的代码或数据文件。中文搜索优先使用自己的别名表
-`src/NextCraftLauncher.Download/Mods/Data/ModAliases.txt`，未收录时查询
-[MC百科](https://www.mcmod.cn/) 的搜索结果取得英文名，结果缓存在
-`NCL\cache\mods\aliases.json`。MC百科内容以 BY-NC-SA 3.0 协议提供。
+中文名检索优先使用自己的别名表 `src/NextCraftLauncher.Download/Mods/Data/ModAliases.txt`，
+未收录时查询 [MC百科](https://www.mcmod.cn/) 的搜索结果取得英文名，结果缓存在 `NCL\cache\mods\aliases.json`。
+MC百科内容以 BY-NC-SA 3.0 协议提供。
 
 ## 图标素材
 
@@ -48,6 +52,9 @@
 - `Blocks/`：方块贴图取自 Minecraft 26.3 的客户端资源，每张人为改动了几个像素
 - `Sprites/`：Fabric、NeoForge 的标志（由项目作者提供）与 Minecraft 26.3 的蜜脾物品贴图，
   同样做了轻微调色；渲染时按不透明像素挤出厚度
-- 图标在首次启动时按固定角度预渲染到 `NCL\cache\icons\`，参数不匹配时会自动重建
 
-Minecraft 及其素材的版权归 Mojang Studios 所有。
+图标会在首次启动时按固定角度预渲染到 `NCL\cache\icons\`，参数不匹配时自动重建。
+
+## 许可
+
+[MIT](LICENSE)。Minecraft 及其素材的版权归 Mojang Studios 所有。

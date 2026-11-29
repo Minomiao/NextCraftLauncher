@@ -861,17 +861,11 @@
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="启动脚本" Classes="fieldLabel" />
-                                <StackPanel Grid.Column="1"
-                                            Spacing="8"
-                                            HorizontalAlignment="Left">
-                                    <Button Content="导出启动脚本"
-                                            Classes="action"
-                                            HorizontalAlignment="Left"
-                                            Command="{Binding ExportLaunchScriptCommand}" />
-                                    <TextBlock Text="保存一份可直接运行的启动脚本，不包含登录凭据。"
-                                               Classes="caption"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="导出启动脚本"
+                                        Classes="action"
+                                        HorizontalAlignment="Left"
+                                        Command="{Binding ExportLaunchScriptCommand}" />
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>

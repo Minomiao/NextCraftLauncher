@@ -46,7 +46,7 @@ NextCraftLauncher.sln
    离线账号使用 `user_type=legacy` 与固定的 UUID 生成规则；
 3. `Core/Launch/GameLauncher.cs` 启动进程、转发输出到游戏日志，并向界面回报开始 / 结束。
 
-正版账号在启动前会调用 `EnsureMicrosoftSessionAsync`，必要时刷新令牌，详见 [auth.md](auth.md)。
+正版账号在启动前会调用 `EnsureMicrosoftSessionAsync`，必要时刷新令牌。
 
 ## 下载
 

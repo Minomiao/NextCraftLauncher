@@ -12,11 +12,6 @@
 - 版本隔离，兼容 PCL2 的隔离配置
 - 主题色可选，明暗跟随系统
 
-## 正版登录
-
-当前构建没有内置可用的 Microsoft 应用 ID，点「登录」会提示「暂不可用」，离线账号不受影响。
-配置方式与审核要求见 [docs/auth.md](docs/auth.md)。
-
 ## 使用
 
 默认扫描 `%APPDATA%\.minecraft`，可以在界面里修改路径。
@@ -31,7 +26,6 @@
 | [架构](docs/architecture.md) | 解决方案结构、版本扫描与启动、下载等子系统 |
 | [构建与发布](docs/build.md) | 开发构建、单文件发布、环境变量 |
 | [数据目录](docs/data-directories.md) | `NCL` 与游戏目录里各个文件 |
-| [正版登录](docs/auth.md) | 设备码流程与 client ID 审核 |
 | [界面规范](docs/ui.md) | 字号、颜色、按钮样式、动画、弹窗层级 |
 | [版本设置页](docs/version-settings.md) | 各分栏的内容与数据来源 |
 

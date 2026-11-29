@@ -656,19 +656,23 @@
                                 <TextBlock Text="文件夹" Classes="fieldLabel" />
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
-                                            Spacing="8"
+                                            Spacing="12"
                                             HorizontalAlignment="Center">
                                     <Button Content="版本"
                                             Classes="action"
+                                            MinWidth="84"
                                             Command="{Binding OpenVersionFolderCommand}" />
                                     <Button Content="存档"
                                             Classes="action"
+                                            MinWidth="84"
                                             Command="{Binding OpenSavesFolderCommand}" />
                                     <Button Content="Mod"
                                             Classes="action"
+                                            MinWidth="84"
                                             Command="{Binding OpenModsFolderCommand}" />
                                     <Button Content="截图"
                                             Classes="action"
+                                            MinWidth="84"
                                             Command="{Binding OpenScreenshotsFolderCommand}" />
                                 </StackPanel>
                             </Grid>

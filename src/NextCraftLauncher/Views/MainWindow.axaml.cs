@@ -9,6 +9,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -807,7 +808,8 @@ public partial class MainWindow : Window
         }
 
         if (e.PropertyName != nameof(MainViewModel.IsMessageCardOpen) &&
-            e.PropertyName != nameof(MainViewModel.IsVersionInputDialogOpen))
+            e.PropertyName != nameof(MainViewModel.IsVersionInputDialogOpen) &&
+            e.PropertyName != nameof(MainViewModel.IsLoginDialogOpen))
         {
             return;
         }
@@ -830,7 +832,8 @@ public partial class MainWindow : Window
         }
 
         var overlayOpen = _viewModel?.IsMessageCardOpen == true ||
-                          _viewModel?.IsVersionInputDialogOpen == true;
+                          _viewModel?.IsVersionInputDialogOpen == true ||
+                          _viewModel?.IsLoginDialogOpen == true;
 
         if (overlayOpen)
         {
@@ -845,6 +848,29 @@ public partial class MainWindow : Window
         {
             ContentRoot.Effect = null;
         }
+    }
+
+    /// <summary>把设备码复制到剪贴板。</summary>
+    private async void OnCopyLoginCodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel) return;
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null || string.IsNullOrEmpty(viewModel.LoginUserCode)) return;
+
+        await clipboard.SetTextAsync(viewModel.LoginUserCode);
+    }
+
+    /// <summary>用系统浏览器打开设备码登录页。</summary>
+    private async void OnOpenLoginLinkClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel viewModel) return;
+
+        var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+        if (launcher is null) return;
+        if (!Uri.TryCreate(viewModel.LoginVerificationUri, UriKind.Absolute, out var uri)) return;
+
+        await launcher.LaunchUriAsync(uri);
     }
 
     /// <summary>与提示卡片一致：打开时从倾斜 / 上移过渡到终态，关闭时直接复位隐藏。</summary>

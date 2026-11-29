@@ -381,51 +381,6 @@
                                 Command="{Binding UseOfflineAccountCommand}" />
                     </StackPanel>
                 </Panel>
-
-                <!-- 正版登录 -->
-                <Border IsVisible="{Binding IsLoginDialogOpen}"
-                        Background="{DynamicResource OverlayMaskBrush}">
-                    <Border Width="420"
-                            Padding="24"
-                            CornerRadius="12"
-                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="正版登录" Classes="title" />
-
-                            <TextBlock Text="{Binding LoginStatusText}"
-                                       Classes="bodyMuted"
-                                       TextWrapping="Wrap" />
-
-                            <TextBlock Text="{Binding LoginUserCode}"
-                                       Classes="deviceCode"
-                                       HorizontalAlignment="Center" />
-
-                            <TextBlock Text="{Binding LoginVerificationUri}"
-                                       Classes="meta"
-                                       HorizontalAlignment="Center" />
-
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="8"
-                                        Margin="0,4,0,0"
-                                        HorizontalAlignment="Right">
-                                <Button Content="复制代码"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Click="OnCopyLoginCodeClick" />
-                                <Button Content="打开链接"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Click="OnOpenLoginLinkClick" />
-                                <Button Content="取消"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Command="{Binding CancelMicrosoftLoginCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </Border>
             </Grid>
 
             <!-- 版本：列表页与详情页二选一 -->

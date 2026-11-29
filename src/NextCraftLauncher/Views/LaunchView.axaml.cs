@@ -60,6 +60,7 @@ public partial class LaunchView : UserControl
     private Rect? _pillTarget;
     private bool _pillAnimated;
     private bool _versionsAnimationQueued;
+    private int _versionContentRevision;
 
     public LaunchView()
     {
@@ -126,7 +127,15 @@ public partial class LaunchView : UserControl
                 CloseImportMenu();
                 CloseIconPicker();
                 EnterAnimation.Play(VersionSettingsSideBar.Children, -18, 60, 180, 240);
+                QueueVersionContentAnimation();
             }
+            return;
+        }
+
+        // 切换分栏：右侧当前栏目逐条进场（Mod / 材质包由列表自己播）。
+        if (e.PropertyName == nameof(MainViewModel.CurrentVersionSettingsSection))
+        {
+            QueueVersionContentAnimation();
             return;
         }
 
@@ -143,6 +152,36 @@ public partial class LaunchView : UserControl
         // 选中其它文件夹时收起导入菜单。
         if (e.PropertyName == nameof(MainViewModel.SelectedGameFolder))
             CloseImportMenu();
+    }
+
+    /// <summary>同一轮里的多次切换只播最后那一次，避免进场时与分栏切换重复开动画。</summary>
+    private void QueueVersionContentAnimation()
+    {
+        var revision = ++_versionContentRevision;
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (revision != _versionContentRevision) return;
+                AnimateVersionContent();
+            },
+            DispatcherPriority.Background);
+    }
+
+    private void AnimateVersionContent()
+    {
+        if (_viewModel is not { IsVersionDetailOpen: true }) return;
+
+        StackPanel? panel = _viewModel.CurrentVersionSettingsSection switch
+        {
+            VersionSettingsSection.Settings => VersionSettingsContent,
+            VersionSettingsSection.Export => VersionExportContent,
+            _ => null,
+        };
+
+        if (panel is null) return;
+
+        EnterAnimation.Play(panel.Children, 20, 45, 190, 240);
     }
 
     private void OnToggleImportMenuClick(object? sender, RoutedEventArgs e)

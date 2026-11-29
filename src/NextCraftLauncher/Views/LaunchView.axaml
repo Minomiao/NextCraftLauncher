@@ -632,7 +632,8 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
-                        <StackPanel HorizontalAlignment="Stretch"
+                        <StackPanel x:Name="VersionSettingsContent"
+                                    HorizontalAlignment="Stretch"
                                     Spacing="28"
                                     Margin="0,12,0,0">
 
@@ -857,7 +858,8 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
-                        <StackPanel HorizontalAlignment="Stretch"
+                        <StackPanel x:Name="VersionExportContent"
+                                    HorizontalAlignment="Stretch"
                                     Spacing="28"
                                     Margin="0,12,0,0">
 

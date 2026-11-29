@@ -49,7 +49,7 @@ public partial class LaunchView : UserControl
         new DoubleTransition
         {
             Property = Visual.OpacityProperty,
-            Duration = TimeSpan.FromMilliseconds(160),
+            Duration = TimeSpan.FromMilliseconds(300),
             Easing = new CubicEaseOut(),
         },
     };
@@ -171,13 +171,13 @@ public partial class LaunchView : UserControl
         }
 
         // 淡入并轻微下移，避免列表直接弹出来。
-        var slide = new TranslateTransform(0, -6);
+        var slide = new TranslateTransform(0, -8);
         slide.Transitions = new Transitions
         {
             new DoubleTransition
             {
                 Property = TranslateTransform.YProperty,
-                Duration = TimeSpan.FromMilliseconds(160),
+                Duration = TimeSpan.FromMilliseconds(300),
                 Easing = new CubicEaseOut(),
             },
         };

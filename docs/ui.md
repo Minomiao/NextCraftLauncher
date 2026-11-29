@@ -72,7 +72,26 @@
 - 先落定起始值，再挂过渡：`Transitions` 先清空 → 设置 `Opacity` / transform 起点 → 再挂 `Transitions`
   → 在 `DispatcherPriority.Background` 里设终点。顺序反过来会让“复位”本身播成一段动画，开头闪一下。
 - 同一轮里可能重复触发时，用自增 `revision` 只播最后一次（见 `LaunchView.QueueVersionContentAnimation`）。
-- 设置 → 外观的「减弱动画效果」打开后，页面进场、轮播、标题栏与弹窗都直接落到终态；
-  按钮悬停与进度条的短过渡保留。
 - 下拉 / 折叠箭头使用全局 `IconView.chevron`，展开时旋转 90°，带 150ms 过渡。
 - 弹窗背景模糊是 450ms 的 `BlurEffect.Radius` 动画；`MessageCard` 另有上移 + 倾斜的出场。
+
+### 减弱动画
+
+设置 → 外观的「减弱动画效果」写入 `Theme/Motion.cs` 的 `Motion.Reduced`，
+由 `MainViewModel` 在启动时和切换开关时更新。新增动画必须遵守：
+
+1. 位移、缩放、旋转、轮播、弹窗出场这类动画，要么走 `EnterAnimation.Play`，
+   要么在播放前判断 `Motion.Reduced`，为真时直接设终态并跳过过渡；
+2. 不要在 XAML 里给元素写本地 `<Transitions>`：本地值无法被统一样式覆盖，开关会失效。
+   需要过渡时在代码里创建，在播放入口根据 `Motion.Reduced` 赋 `null` 或实例
+   （`MessageCard` 与改名弹窗就是这种写法）；
+3. 只做颜色 / 透明度反馈、且不超过 150ms 的过渡可以豁免，但要登记在下面。
+
+当前豁免：
+
+- `Button.rowAction` 悬停透明度 120ms；
+- `ProgressBar` 数值缓动 350ms；
+- `IconView.chevron` 旋转 150ms。
+
+验证方式：把 `settings.json` 的 `ReduceMotion` 改成 `true` 启动一次，确认没有报错、
+没有位移或缩放。开关只影响之后播放的动画，正在播放的会自然结束。

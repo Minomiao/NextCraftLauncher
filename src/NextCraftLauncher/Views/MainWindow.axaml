@@ -212,9 +212,11 @@
         </Border>
 
         <!-- 修改版本名 -->
-        <Border IsVisible="{Binding IsVersionInputDialogOpen}"
+        <Border x:Name="VersionInputOverlay"
+                IsVisible="{Binding IsVersionInputDialogOpen}"
                 Background="{DynamicResource OverlayMaskBrush}">
-            <Border Width="420"
+            <Border x:Name="VersionInputCard"
+                    Width="420"
                     Padding="24"
                     CornerRadius="12"
                     Background="{DynamicResource SystemControlBackgroundAltHighBrush}"

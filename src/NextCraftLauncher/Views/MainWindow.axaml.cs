@@ -129,6 +129,36 @@ public partial class MainWindow : Window
         BrandText.RenderTransform = _brandTransform;
         BrandBackButton.RenderTransform = _backTransform;
         VersionTitle.RenderTransform = _versionTitleTransform;
+
+        // 改名对话框进场：遮罩淡入，卡片稍微上移并淡入。
+        VersionInputCard.RenderTransform = _versionInputTransform;
+        VersionInputOverlay.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(180),
+                Easing = new CubicEaseOut(),
+            },
+        };
+        VersionInputCard.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(220),
+                Easing = new CubicEaseOut(),
+            },
+        };
+        _versionInputTransform.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = TranslateTransform.YProperty,
+                Duration = TimeSpan.FromMilliseconds(220),
+                Easing = new CubicEaseOut(),
+            },
+        };
         ApplyTitleBarState(_viewModel?.IsSubPageOpen == true);
 
         // 导航按钮所在区域支持左右拖拽切页（按下后再横向拖）。
@@ -197,6 +227,7 @@ public partial class MainWindow : Window
     private readonly TranslateTransform _brandTransform = new();
     private readonly TranslateTransform _backTransform = new();
     private readonly TranslateTransform _versionTitleTransform = new();
+    private readonly TranslateTransform _versionInputTransform = new();
     private bool? _titleBarState;
     private DispatcherTimer? _titleBarTimer;
     private DispatcherTimer? _versionTitleHideTimer;
@@ -780,11 +811,19 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen) &&
             _viewModel?.IsVersionInputDialogOpen == true)
         {
+            VersionInputOverlay.Opacity = 0;
+            VersionInputCard.Opacity = 0;
+            _versionInputTransform.Y = 8;
+
             Dispatcher.UIThread.Post(
                 () =>
                 {
+                    VersionInputOverlay.Opacity = 1;
+                    VersionInputCard.Opacity = 1;
+                    _versionInputTransform.Y = 0;
+
                     VersionInputBox.Focus();
-                    VersionInputBox.SelectAll();
+                    VersionInputBox.CaretIndex = VersionInputBox.Text?.Length ?? 0;
                 },
                 DispatcherPriority.Background);
         }

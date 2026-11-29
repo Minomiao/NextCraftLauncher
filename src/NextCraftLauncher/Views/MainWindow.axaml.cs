@@ -164,6 +164,17 @@ public partial class MainWindow : Window
         if (e.Key != Key.Escape || e.Handled) return;
         if (_viewModel is not { IsSubPageOpen: true } viewModel) return;
 
+        if (viewModel.IsVersionInputDialogOpen)
+        {
+            if (viewModel.CancelVersionInputCommand.CanExecute(null))
+            {
+                viewModel.CancelVersionInputCommand.Execute(null);
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (viewModel.IsMessageCardOpen ||
             viewModel.IsVersionDeleteDialogOpen ||
             viewModel.IsLoginDialogOpen)

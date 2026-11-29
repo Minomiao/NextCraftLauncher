@@ -232,7 +232,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
                         string.Equals(item, versionDirectory, StringComparison.OrdinalIgnoreCase)))
                     continue;
 
-                Versions.Add(new VersionItemViewModel(summary));
+                var version = new VersionItemViewModel(summary);
+                if (versionDirectory is not null)
+                {
+                    _settings.VersionIcons.TryGetValue(versionDirectory, out var icon);
+                    _settings.VersionDescriptions.TryGetValue(versionDirectory, out var description);
+                    version.ApplyMetadata(
+                        icon,
+                        description,
+                        _settings.FavoriteVersions.Any(path =>
+                            string.Equals(path, versionDirectory, StringComparison.OrdinalIgnoreCase)));
+                }
+
+                Versions.Add(version);
             }
 
             VersionsCountText = $"共 {Versions.Count} 个版本";
@@ -242,6 +254,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var previousId = RememberedVersionId(directory) ?? SelectedVersion?.Id;
             SelectedVersion = Versions.FirstOrDefault(version => version.Id == previousId) ?? Versions.FirstOrDefault();
+
+            // 重新扫描会重建版本实例；设置页正看着的版本也跟着换成新实例。
+            if (VersionSettingsVersion is { } settingsVersion)
+            {
+                var updated = Versions.FirstOrDefault(version =>
+                    string.Equals(version.Id, settingsVersion.Id, StringComparison.OrdinalIgnoreCase));
+
+                if (updated is not null)
+                {
+                    VersionSettingsVersion = updated;
+                    LoadVersionSettingsState(updated);
+                }
+            }
 
             if (refreshJava)
                 await RefreshJavaAsync();

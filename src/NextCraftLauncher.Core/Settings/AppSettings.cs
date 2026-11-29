@@ -11,6 +11,15 @@ public sealed class AppSettings
 
     /// <summary>每个游戏文件夹上次选中的版本（目录 → 版本 Id），重启后恢复。</summary>
     public Dictionary<string, string> LastVersions { get; set; } = new();
+
+    /// <summary>每个版本的显示图标覆盖（版本目录 → 图标名）。</summary>
+    public Dictionary<string, string> VersionIcons { get; set; } = new();
+
+    /// <summary>每个版本的显示描述覆盖（版本目录 → 描述）。</summary>
+    public Dictionary<string, string> VersionDescriptions { get; set; } = new();
+
+    /// <summary>收藏的版本目录。</summary>
+    public List<string> FavoriteVersions { get; set; } = new();
     public string? JavaPath { get; set; }
     public string PlayerName { get; set; } = "Player";
 
@@ -172,7 +181,40 @@ public sealed class AppSettings
 
         HiddenVersions = hiddenVersions;
 
+        VersionIcons = NormalizeVersionMap(VersionIcons);
+        VersionDescriptions = NormalizeVersionMap(VersionDescriptions);
+        FavoriteVersions = NormalizeVersionList(FavoriteVersions);
+
         ThemeAccent = NormalizeAccent(ThemeAccent);
+    }
+
+    private static Dictionary<string, string> NormalizeVersionMap(Dictionary<string, string>? map)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (key, value) in map ?? new Dictionary<string, string>())
+        {
+            var normalized = NormalizePath(key);
+            if (normalized is null || string.IsNullOrWhiteSpace(value)) continue;
+            result[normalized] = value;
+        }
+
+        return result;
+    }
+
+    private static List<string> NormalizeVersionList(List<string>? list)
+    {
+        var result = new List<string>();
+
+        foreach (var path in list ?? new List<string>())
+        {
+            var normalized = NormalizePath(path);
+            if (normalized is null) continue;
+            if (!result.Any(item => string.Equals(item, normalized, StringComparison.OrdinalIgnoreCase)))
+                result.Add(normalized);
+        }
+
+        return result;
     }
 
     /// <summary>主题色只接受 <c>#RRGGBB</c>；其他写法一律当作跟随系统。</summary>

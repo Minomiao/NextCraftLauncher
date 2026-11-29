@@ -1,14 +1,17 @@
 using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
 using NextCraftLauncher.Core.Minecraft;
 using NextCraftLauncher.Icons;
 
 namespace NextCraftLauncher.ViewModels;
 
-public sealed class VersionItemViewModel
+public sealed partial class VersionItemViewModel : ObservableObject
 {
     public VersionItemViewModel(VersionSummary summary)
     {
         Summary = summary;
+        _subtitle = DefaultSubtitle;
+        _iconName = VersionIcon.NameFor(summary);
     }
 
     public VersionSummary Summary { get; }
@@ -17,10 +20,22 @@ public sealed class VersionItemViewModel
 
     public string DirectoryPath => Path.GetDirectoryName(Summary.JsonPath) ?? string.Empty;
 
-    public string Subtitle => $"{(Summary.Loader ?? Summary.TypeLabel)} · Java {Summary.RequiredJava}";
+    /// <summary>没有自定义描述时默认显示的类型 / Java 信息。</summary>
+    public string DefaultSubtitle => $"{(Summary.Loader ?? Summary.TypeLabel)} · Java {Summary.RequiredJava}";
 
-    /// <summary>本地版本列表里显示的图标（加载器 / 版本类型自动判定）。</summary>
-    public string IconName => VersionIcon.NameFor(Summary);
+    [ObservableProperty] private string _subtitle;
+
+    [ObservableProperty] private string _iconName;
+
+    [ObservableProperty] private bool _isFavorite;
+
+    /// <summary>套用用户为这个版本设置的图标 / 描述 / 收藏状态。</summary>
+    public void ApplyMetadata(string? icon, string? description, bool favorite)
+    {
+        IconName = string.IsNullOrWhiteSpace(icon) ? VersionIcon.NameFor(Summary) : icon;
+        Subtitle = string.IsNullOrWhiteSpace(description) ? DefaultSubtitle : description;
+        IsFavorite = favorite;
+    }
 
     /// <summary>
     /// 启动页轮播里的版本名：长名字缩小字号，保证整名显示而不是被截断。

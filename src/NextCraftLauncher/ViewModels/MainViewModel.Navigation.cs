@@ -314,12 +314,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // 设置页挂在「版本」区块下，所以先切过去；关闭时再回到原来的区块。
         _sectionBeforeVersionDetail = CurrentLaunchSection;
 
+        // 先把目标版本填好，再让详情页可见，避免内容区先绑定到 null。
+        VersionSettingsVersion = target;
+        LoadVersionSettingsState(target);
+
         // 先标记详情页，再切区块：版本选择列表的进场动画据此跳过。
         IsVersionDetailOpen = true;
         CurrentVersionSettingsSection = VersionSettingsSection.Settings;
         CurrentLaunchSection = LaunchSection.Versions;
 
-        VersionSettingsVersion = target;
         _ = LoadVersionSettingsDetailsAsync(target);
     }
 

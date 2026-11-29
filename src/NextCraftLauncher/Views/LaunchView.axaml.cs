@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -78,6 +80,7 @@ public partial class LaunchView : UserControl
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.Versions.CollectionChanged -= OnVersionsChanged;
+            _viewModel.LaunchScriptSavePicker = null;
         }
 
         _viewModel = DataContext as MainViewModel;
@@ -87,6 +90,7 @@ public partial class LaunchView : UserControl
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.Versions.CollectionChanged += OnVersionsChanged;
+            _viewModel.LaunchScriptSavePicker = PickLaunchScriptPathAsync;
             SnapAccountPill(animate: false);
         }
     }
@@ -96,6 +100,20 @@ public partial class LaunchView : UserControl
         if (e.PropertyName is nameof(MainViewModel.IsMicrosoftAccount) or nameof(MainViewModel.IsOfflineAccount))
         {
             SnapAccountPill(animate: true);
+            return;
+        }
+
+        // 打开改名 / 描述对话框时把焦点放进输入框。
+        if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen) &&
+            _viewModel?.IsVersionInputDialogOpen == true)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    VersionInputBox.Focus();
+                    VersionInputBox.SelectAll();
+                },
+                DispatcherPriority.Background);
             return;
         }
 
@@ -297,6 +315,49 @@ public partial class LaunchView : UserControl
         if (!Uri.TryCreate(viewModel.LoginVerificationUri, UriKind.Absolute, out var uri)) return;
 
         await launcher.LaunchUriAsync(uri);
+    }
+
+    private async Task<string?> PickLaunchScriptPathAsync(string fileName, string defaultDirectory)
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null) return null;
+
+        IStorageFolder? startLocation = null;
+        try
+        {
+            Directory.CreateDirectory(defaultDirectory);
+            startLocation = await topLevel.StorageProvider.TryGetFolderFromPathAsync(defaultDirectory);
+        }
+        catch (Exception)
+        {
+            // 目录不可用时忽略，让对话框自己决定起始位置。
+        }
+
+        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "导出启动脚本",
+            SuggestedFileName = fileName,
+            DefaultExtension = "bat",
+            SuggestedStartLocation = startLocation,
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("批处理文件")
+                {
+                    Patterns = new[] { "*.bat" },
+                },
+            },
+        });
+
+        return file?.Path.LocalPath;
+    }
+
+    private void OnVersionInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        if (_viewModel?.ConfirmVersionInputCommand.CanExecute(null) != true) return;
+
+        _viewModel.ConfirmVersionInputCommand.Execute(null);
+        e.Handled = true;
     }
 
     private async void OnAddGameFolderClick(object? sender, RoutedEventArgs e)

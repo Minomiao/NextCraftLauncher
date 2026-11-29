@@ -516,9 +516,15 @@
                                                                 Block="{Binding IconName}" />
 
                                             <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Id}"
-                                                           Classes="bodyStrong"
-                                                           TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <controls:IconView Icon="star"
+                                                                       IconSize="10"
+                                                                       IsVisible="{Binding IsFavorite}"
+                                                                       VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Id}"
+                                                               Classes="bodyStrong"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
                                                 <TextBlock Text="{Binding Subtitle}"
                                                            Classes="caption"
                                                            TextTrimming="CharacterEllipsis" />
@@ -567,9 +573,154 @@
                                 Command="{Binding ShowVersionExportCommand}" />
                     </StackPanel>
 
-                    <!-- 具体内容暂空 -->
-                    <Grid Grid.Column="2" />
+                    <!-- 设置：左侧选择「设置」时显示 -->
+                    <ScrollViewer Grid.Column="2"
+                                  IsVisible="{Binding IsVersionSettingsSelected}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="0,0,12,0">
+                        <StackPanel Width="520"
+                                    HorizontalAlignment="Left"
+                                    Spacing="10">
+
+                            <TextBlock Text="个性化" Classes="group" />
+
+                            <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
+                                <TextBlock Text="图标" Classes="fieldLabel" />
+                                <ComboBox Grid.Column="1"
+                                          Classes="toolbar"
+                                          ItemsSource="{Binding VersionIconOptions}"
+                                          SelectedIndex="{Binding SelectedVersionIconIndex}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:VersionIconOption">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <controls:BlockIcon Width="20"
+                                                                    Height="20"
+                                                                    AlignToOutline="True"
+                                                                    Block="{Binding IconName}"
+                                                                    IsVisible="{Binding HasIcon}"
+                                                                    VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Label}"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="修改版本名"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding BeginRenameVersionCommand}" />
+                                <Button Content="修改版本描述"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding BeginEditVersionDescriptionCommand}" />
+                                <Button Content="{Binding VersionFavoriteButtonText}"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding ToggleVersionFavoriteCommand}" />
+                            </StackPanel>
+
+                            <Border Classes="hline" Margin="0,8" />
+
+                            <TextBlock Text="快捷方式" Classes="group" />
+
+                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                                <Button Content="版本文件夹"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="10,0"
+                                        Command="{Binding OpenVersionFolderCommand}" />
+                                <Button Grid.Column="1"
+                                        Content="存档文件夹"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="10,0"
+                                        Command="{Binding OpenSavesFolderCommand}" />
+                                <Button Grid.Column="2"
+                                        Content="Mod 文件夹"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="10,0"
+                                        Command="{Binding OpenModsFolderCommand}" />
+                                <Button Grid.Column="3"
+                                        Content="截图文件夹"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="10,0"
+                                        Command="{Binding OpenScreenshotsFolderCommand}" />
+                            </Grid>
+
+                            <Border Classes="hline" Margin="0,8" />
+
+                            <TextBlock Text="高级管理" Classes="group" />
+
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                <Button Content="导出启动脚本"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding ExportLaunchScriptCommand}" />
+                                <Button Grid.Column="1"
+                                        Content="补全文件"
+                                        Classes="soft"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding RepairVersionFilesCommand}" />
+                                <Button Grid.Column="2"
+                                        Content="删除版本"
+                                        Classes="danger"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding RequestVersionDeleteCommand}"
+                                        CommandParameter="{Binding VersionSettingsVersion}" />
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
+
+                <!-- 修改版本名 / 描述 -->
+                <Border IsVisible="{Binding IsVersionInputDialogOpen}"
+                        Background="{DynamicResource OverlayMaskBrush}">
+                    <Border Width="420"
+                            Padding="24"
+                            CornerRadius="12"
+                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="{Binding VersionInputTitle}" Classes="title" />
+                            <TextBox x:Name="VersionInputBox"
+                                     Text="{Binding VersionInputValue}"
+                                     Classes="toolbar"
+                                     MaxLength="64"
+                                     KeyDown="OnVersionInputKeyDown" />
+                            <TextBlock Text="{Binding VersionInputError}"
+                                       Classes="caption"
+                                       Foreground="{DynamicResource ErrorTextBrush}"
+                                       IsVisible="{Binding HasVersionInputError}"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        HorizontalAlignment="Right">
+                                <Button Content="取消"
+                                        Height="32"
+                                        Padding="14,0"
+                                        Command="{Binding CancelVersionInputCommand}" />
+                                <Button Content="确定"
+                                        Classes="primary"
+                                        Height="32"
+                                        Padding="18,0"
+                                        Command="{Binding ConfirmVersionInputCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Border>
             </Grid>
     </Grid>
 </UserControl>

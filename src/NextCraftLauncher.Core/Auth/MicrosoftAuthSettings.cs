@@ -11,6 +11,9 @@ namespace NextCraftLauncher.Core.Auth;
 /// </summary>
 public static class MicrosoftAuthSettings
 {
+    // 本地测试时可临时启用下面这一行（验证完记得还原，不要提交启用状态）：
+    // private const string TestClientId = "c7104738-eff0-4fc9-a4ad-59e2c72ec691";
+
     public static string? ClientId { get; } = Normalize(
         Environment.GetEnvironmentVariable("NCL_MS_CLIENT_ID"));
 

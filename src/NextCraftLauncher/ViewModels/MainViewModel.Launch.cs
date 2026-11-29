@@ -87,6 +87,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // 正在扫描版本或已经在启动时，点按钮不应该弹出“无法启动”。
         if (IsBusy || IsLaunching) return;
 
+        if (IsMicrosoftAccount && !CanUseMicrosoftLogin)
+        {
+            ShowLaunchNotice("正版登录暂不可用，请切换到离线账号后再启动。", "暂不可用");
+            return;
+        }
+
         if (IsMicrosoftAccount && !HasMicrosoftAccount)
         {
             ShowLaunchNotice("已选择正版账号，但尚未登录：请点击上方的「登录」，或切换到离线账号。");

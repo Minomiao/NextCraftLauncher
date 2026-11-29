@@ -74,9 +74,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task LoginMicrosoftAsync()
     {
-        if (MicrosoftAuthProviders.Current is null)
+        if (!CanUseMicrosoftLogin)
         {
-            Status = "正版登录尚未配置客户端 ID。";
+            ShowLaunchNotice("正版登录暂不可用。", "暂不可用");
             return;
         }
 

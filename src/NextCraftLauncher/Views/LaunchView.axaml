@@ -59,6 +59,40 @@
             <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
         </Style>
 
+        <!-- 属性行里的小动作：透明底 + 细描边胶囊，比灰底实心按钮轻 -->
+        <Style Selector="Button.action">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.action:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PanelFillHoverBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Button.action:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PanelFillPressedBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+
+        <!-- 破坏性动作：红色文字 + 红色描边，悬浮才填实 -->
+        <Style Selector="Button.action.danger">
+            <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorTextBrush}" />
+        </Style>
+        <Style Selector="Button.action.danger:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ErrorFillBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnFillTextBrush}" />
+        </Style>
+        <Style Selector="Button.action.danger:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ErrorFillPressedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnFillTextBrush}" />
+        </Style>
+
         <!-- 侧栏图标按钮：透明底，悬浮 / 按下才出现浅色块 -->
         <Style Selector="Button.icon">
             <Setter Property="Background" Value="Transparent" />
@@ -573,12 +607,10 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
-                        <StackPanel Width="500"
+                        <StackPanel Width="540"
                                     HorizontalAlignment="Left"
-                                    Spacing="12"
+                                    Spacing="14"
                                     Margin="0,2,0,0">
-
-                            <TextBlock Text="个性化" Classes="section" />
 
                             <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
                                 <TextBlock Text="图标" Classes="fieldLabel" />
@@ -605,75 +637,58 @@
                                 </ComboBox>
                             </Grid>
 
-                            <Button Content="修改版本名"
-                                    Classes="soft"
-                                    Height="32"
-                                    Padding="14,0"
-                                    HorizontalAlignment="Left"
-                                    Command="{Binding BeginRenameVersionCommand}" />
-
-                            <Border Classes="hline" Margin="0,4" />
-
-                            <TextBlock Text="快捷方式" Classes="section" />
-
-                            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
-                                  ColumnSpacing="8"
-                                  HorizontalAlignment="Left">
-                                <Button Content="版本文件夹"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="110"
-                                        Padding="10,0"
-                                        Command="{Binding OpenVersionFolderCommand}" />
-                                <Button Grid.Column="1"
-                                        Content="存档文件夹"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="110"
-                                        Padding="10,0"
-                                        Command="{Binding OpenSavesFolderCommand}" />
+                            <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="10">
+                                <TextBlock Text="版本名" Classes="fieldLabel" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding VersionSettingsVersion.Id}"
+                                           Classes="body"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
                                 <Button Grid.Column="2"
-                                        Content="Mod 文件夹"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="110"
-                                        Padding="10,0"
-                                        Command="{Binding OpenModsFolderCommand}" />
-                                <Button Grid.Column="3"
-                                        Content="截图文件夹"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="110"
-                                        Padding="10,0"
-                                        Command="{Binding OpenScreenshotsFolderCommand}" />
+                                        Content="重命名"
+                                        Classes="action"
+                                        Command="{Binding BeginRenameVersionCommand}" />
                             </Grid>
 
-                            <Border Classes="hline" Margin="0,4" />
+                            <Border Classes="hline" />
 
-                            <TextBlock Text="高级管理" Classes="section" />
+                            <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
+                                <TextBlock Text="文件夹" Classes="fieldLabel" />
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Spacing="6">
+                                    <Button Content="版本"
+                                            Classes="action"
+                                            Command="{Binding OpenVersionFolderCommand}" />
+                                    <Button Content="存档"
+                                            Classes="action"
+                                            Command="{Binding OpenSavesFolderCommand}" />
+                                    <Button Content="Mod"
+                                            Classes="action"
+                                            Command="{Binding OpenModsFolderCommand}" />
+                                    <Button Content="截图"
+                                            Classes="action"
+                                            Command="{Binding OpenScreenshotsFolderCommand}" />
+                                </StackPanel>
+                            </Grid>
 
-                            <Grid ColumnDefinitions="Auto,Auto,Auto"
-                                  ColumnSpacing="8"
-                                  HorizontalAlignment="Left">
-                                <Button Content="导出启动脚本"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="120"
-                                        Padding="14,0"
-                                        Command="{Binding ExportLaunchScriptCommand}" />
-                                <Button Grid.Column="1"
-                                        Content="补全文件"
-                                        Classes="soft"
-                                        Height="32"
-                                        MinWidth="120"
-                                        Padding="14,0"
-                                        Command="{Binding RepairVersionFilesCommand}" />
+                            <Border Classes="hline" />
+
+                            <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="10">
+                                <TextBlock Text="高级" Classes="fieldLabel" />
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Spacing="6">
+                                    <Button Content="导出启动脚本"
+                                            Classes="action"
+                                            Command="{Binding ExportLaunchScriptCommand}" />
+                                    <Button Content="补全文件"
+                                            Classes="action"
+                                            Command="{Binding RepairVersionFilesCommand}" />
+                                </StackPanel>
                                 <Button Grid.Column="2"
                                         Content="删除版本"
-                                        Classes="danger"
-                                        Height="32"
-                                        MinWidth="120"
-                                        Padding="14,0"
+                                        Classes="action danger"
                                         Command="{Binding RequestVersionDeleteCommand}"
                                         CommandParameter="{Binding VersionSettingsVersion}" />
                             </Grid>

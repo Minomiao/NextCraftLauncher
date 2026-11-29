@@ -609,13 +609,13 @@
                                   Padding="0,0,12,0">
                         <StackPanel HorizontalAlignment="Stretch"
                                     Spacing="28"
-                                    Margin="0,4,0,0">
+                                    Margin="0,12,0,0">
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="图标" Classes="fieldLabel" />
                                 <ComboBox Grid.Column="1"
-                                          Width="280"
-                                          HorizontalAlignment="Left"
+                                          HorizontalAlignment="Stretch"
+                                          Margin="0,0,8,0"
                                           Classes="toolbar"
                                           ItemsSource="{Binding VersionIconOptions}"
                                           SelectedIndex="{Binding SelectedVersionIconIndex}">
@@ -709,7 +709,7 @@
                                   Padding="0,0,12,0">
                         <StackPanel HorizontalAlignment="Stretch"
                                     Spacing="28"
-                                    Margin="0,4,0,0">
+                                    Margin="0,12,0,0">
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="启动脚本" Classes="fieldLabel" />

@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NextCraftLauncher.Theme;
 
 namespace NextCraftLauncher.Controls;
 
@@ -209,6 +210,18 @@ public class ArcCarousel : UserControl
 
     private void EnsureFrames()
     {
+        if (Motion.Reduced)
+        {
+            var count = _entries.Count;
+            if (count > 0) _page = Normalize(_target, count);
+            _target = _page;
+            _velocity = 0;
+            ApplyAll();
+            SyncSelection();
+            _animating = false;
+            return;
+        }
+
         // 帧回调可能因为窗口被遮挡等原因中断：超过 0.4 秒没有任何帧就重启循环，
         // 否则 _animating 会一直为 true，后续滚动全部被挡住（表现为卡住）。
         if (_animating && Environment.TickCount64 - _lastFrameTick > 400)

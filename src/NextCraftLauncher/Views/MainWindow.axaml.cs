@@ -21,6 +21,7 @@ using NextCraftLauncher.Core.Auth;
 using NextCraftLauncher.Core.Logging;
 using NextCraftLauncher.Core.Settings;
 using NextCraftLauncher.Icons;
+using NextCraftLauncher.Theme;
 using NextCraftLauncher.ViewModels;
 
 namespace NextCraftLauncher.Views;
@@ -118,6 +119,37 @@ public partial class MainWindow : Window
             Property = TranslateTransform.XProperty,
             Duration = TimeSpan.FromMilliseconds(220),
             Easing = new CubicEaseOut(),
+        },
+    };
+
+    /// <summary>改名弹窗的遮罩 / 卡片淡入。</summary>
+    private static readonly Transitions VersionInputFade = new()
+    {
+        new DoubleTransition
+        {
+            Property = Visual.OpacityProperty,
+            Duration = TimeSpan.FromMilliseconds(320),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
+    private static readonly Transitions VersionInputTilt = new()
+    {
+        new DoubleTransition
+        {
+            Property = RotateTransform.AngleProperty,
+            Duration = TimeSpan.FromMilliseconds(560),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
+    private static readonly Transitions VersionInputOffset = new()
+    {
+        new DoubleTransition
+        {
+            Property = TranslateTransform.YProperty,
+            Duration = TimeSpan.FromMilliseconds(560),
+            Easing = new BackEaseOut(),
         },
     };
 
@@ -258,6 +290,12 @@ public partial class MainWindow : Window
     /// <summary>标题栏左侧切换：先把当前元素收起，再让另一个进入。</summary>
     private void StartTitleBarTransition(bool subPage)
     {
+        if (Motion.Reduced)
+        {
+            ApplyTitleBarState(subPage);
+            return;
+        }
+
         _titleBarState = subPage;
 
         var target = subPage ? 1d : 0d;
@@ -335,6 +373,17 @@ public partial class MainWindow : Window
     {
         _versionTitleHideTimer?.Stop();
 
+        if (Motion.Reduced)
+        {
+            ++_versionTitleRevision;
+            VersionTitle.Transitions = null;
+            _versionTitleTransform.Transitions = null;
+            VersionTitle.IsVisible = true;
+            VersionTitle.Opacity = 1;
+            _versionTitleTransform.X = 0;
+            return;
+        }
+
         // 先把起点落定，再挂过渡；否则标题会先淡出一次再淡入，看起来就是闪一下。
         VersionTitle.Transitions = null;
         _versionTitleTransform.Transitions = null;
@@ -383,6 +432,17 @@ public partial class MainWindow : Window
     private void HideVersionTitle()
     {
         if (!VersionTitle.IsVisible) return;
+
+        if (Motion.Reduced)
+        {
+            ++_versionTitleRevision;
+            VersionTitle.Transitions = null;
+            _versionTitleTransform.Transitions = null;
+            VersionTitle.Opacity = 0;
+            _versionTitleTransform.X = 8;
+            VersionTitle.IsVisible = false;
+            return;
+        }
 
         ++_versionTitleRevision;
 
@@ -539,6 +599,8 @@ public partial class MainWindow : Window
     /// <summary>按下时的“缩小再放大”：高亮与它盖住的按钮文字一起收放。</summary>
     private void SquashNav()
     {
+        if (Motion.Reduced) return;
+
         _navSquashTimer?.Dispose();
         _navSquashTimer = null;
 
@@ -670,6 +732,7 @@ public partial class MainWindow : Window
 
     private void UseNavIndicatorTransitions(bool enabled)
     {
+        enabled &= !Motion.Reduced;
         NavIndicator.Transitions = enabled ? NavIndicatorSizeTransition : null;
         _navIndicatorOffset.Transitions = enabled ? NavIndicatorSlideTransition : null;
     }
@@ -837,9 +900,9 @@ public partial class MainWindow : Window
         {
             if (ContentRoot.Effect is null)
             {
-                var effect = new BlurEffect { Radius = 0 };
+                var effect = new BlurEffect { Radius = Motion.Reduced ? 12 : 0 };
                 ContentRoot.Effect = effect;
-                _ = BackdropBlurAnimation.RunAsync(effect);
+                if (!Motion.Reduced) _ = BackdropBlurAnimation.RunAsync(effect);
             }
         }
         else
@@ -875,6 +938,12 @@ public partial class MainWindow : Window
     private void ApplyVersionInputDialog(bool open)
     {
         VersionInputOverlay.IsVisible = open;
+
+        var reduced = Motion.Reduced;
+        VersionInputOverlay.Transitions = reduced ? null : VersionInputFade;
+        VersionInputCard.Transitions = reduced ? null : VersionInputFade;
+        _versionInputTilt.Transitions = reduced ? null : VersionInputTilt;
+        _versionInputOffset.Transitions = reduced ? null : VersionInputOffset;
 
         VersionInputOverlay.Opacity = open ? 1 : 0;
         VersionInputCard.Opacity = open ? 1 : 0;

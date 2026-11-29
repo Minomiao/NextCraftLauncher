@@ -71,5 +71,7 @@
 - 先落定起始值，再挂过渡：`Transitions` 先清空 → 设置 `Opacity` / transform 起点 → 再挂 `Transitions`
   → 在 `DispatcherPriority.Background` 里设终点。顺序反过来会让“复位”本身播成一段动画，开头闪一下。
 - 同一轮里可能重复触发时，用自增 `revision` 只播最后一次（见 `LaunchView.QueueVersionContentAnimation`）。
+- 设置 → 外观的「减弱动画效果」打开后，页面进场、轮播、标题栏与弹窗都直接落到终态；
+  按钮悬停与进度条的短过渡保留。
 - 下拉 / 折叠箭头使用全局 `IconView.chevron`，展开时旋转 90°，带 150ms 过渡。
 - 弹窗背景模糊是 450ms 的 `BlurEffect.Radius` 动画；`MessageCard` 另有上移 + 倾斜的出场。

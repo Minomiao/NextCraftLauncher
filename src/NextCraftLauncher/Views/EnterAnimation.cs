@@ -6,6 +6,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using NextCraftLauncher.Theme;
 
 namespace NextCraftLauncher.Views;
 
@@ -23,6 +24,18 @@ internal static class EnterAnimation
     /// <param name="slideMs">位移时长。</param>
     public static void Play(IEnumerable<Control> items, double startX, int staggerMs, int fadeMs, int slideMs)
     {
+        if (Motion.Reduced)
+        {
+            foreach (var control in items)
+            {
+                control.Transitions = null;
+                control.RenderTransform = null;
+                control.Opacity = 1;
+            }
+
+            return;
+        }
+
         var index = 0;
 
         foreach (var control in items)

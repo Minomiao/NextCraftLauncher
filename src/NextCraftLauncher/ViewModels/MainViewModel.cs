@@ -56,6 +56,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public MainViewModel()
     {
         _settings = AppSettings.Load();
+        _reduceMotion = _settings.ReduceMotion;
+        Motion.Apply(_settings.ReduceMotion);
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
         _playerName = _settings.PlayerName;
@@ -516,6 +518,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _loginVerificationUri = string.Empty;
     [ObservableProperty] private string _loginStatusText = string.Empty;
     [ObservableProperty] private int _memoryMb = 4096;
+
+    /// <summary>减弱动画效果。</summary>
+    [ObservableProperty] private bool _reduceMotion;
 
     /// <summary>Mod 下载完成后自动打开所在文件夹。</summary>
     [ObservableProperty] private bool _openFolderAfterModDownload;

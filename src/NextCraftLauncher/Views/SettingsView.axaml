@@ -402,6 +402,28 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+
+                    <Border Classes="divider" Margin="0,22,0,0" />
+
+                    <StackPanel Spacing="12" Margin="0,18,0,0">
+                        <TextBlock Text="动画" Classes="group" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock Text="减弱动画效果"
+                                       Classes="fieldLabel"
+                                       VerticalAlignment="Center" />
+                            <ToggleSwitch Grid.Column="1"
+                                          OnContent=""
+                                          OffContent=""
+                                          IsChecked="{Binding ReduceMotion}"
+                                          VerticalAlignment="Center"
+                                          ToolTip.Tip="不播放页面进场、版本轮播、标题栏与弹窗动画。" />
+                        </Grid>
+
+                        <TextBlock Text="页面、轮播与弹窗会直接显示终态；按钮悬停与进度条的短过渡保留。"
+                                   Classes="caption"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

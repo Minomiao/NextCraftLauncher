@@ -5,6 +5,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using NextCraftLauncher.Theme;
 
 namespace NextCraftLauncher.Controls;
 
@@ -59,6 +60,36 @@ public partial class MessageCard : UserControl
     private const double EnterOffsetY = -28;
     private const double EnterAngle = -4.5;
 
+    private static readonly Transitions Fade = new()
+    {
+        new DoubleTransition
+        {
+            Property = Visual.OpacityProperty,
+            Duration = TimeSpan.FromMilliseconds(320),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
+    private static readonly Transitions Tilt = new()
+    {
+        new DoubleTransition
+        {
+            Property = RotateTransform.AngleProperty,
+            Duration = TimeSpan.FromMilliseconds(560),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
+    private static readonly Transitions Offset = new()
+    {
+        new DoubleTransition
+        {
+            Property = TranslateTransform.YProperty,
+            Duration = TimeSpan.FromMilliseconds(560),
+            Easing = new BackEaseOut(),
+        },
+    };
+
     private readonly RotateTransform _tilt;
     private readonly TranslateTransform _offset;
 
@@ -67,31 +98,8 @@ public partial class MessageCard : UserControl
         InitializeComponent();
 
         // 旋转 + 位移各自带过渡：旋转让左右两侧先后到位，像斜着落下再放平。
-        _tilt = new RotateTransform(EnterAngle)
-        {
-            Transitions = new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = RotateTransform.AngleProperty,
-                    Duration = TimeSpan.FromMilliseconds(560),
-                    Easing = new CubicEaseOut(),
-                },
-            },
-        };
-
-        _offset = new TranslateTransform(0, EnterOffsetY)
-        {
-            Transitions = new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = TranslateTransform.YProperty,
-                    Duration = TimeSpan.FromMilliseconds(560),
-                    Easing = new BackEaseOut(),
-                },
-            },
-        };
+        _tilt = new RotateTransform(EnterAngle);
+        _offset = new TranslateTransform(0, EnterOffsetY);
 
         Card.RenderTransform = new TransformGroup { Children = { _tilt, _offset } };
         Card.RenderTransformOrigin = RelativePoint.Center;
@@ -174,6 +182,12 @@ public partial class MessageCard : UserControl
     private void Apply()
     {
         Mask.IsVisible = IsOpen;
+
+        var reduced = Motion.Reduced;
+        Mask.Transitions = reduced ? null : Fade;
+        Card.Transitions = reduced ? null : Fade;
+        _tilt.Transitions = reduced ? null : Tilt;
+        _offset.Transitions = reduced ? null : Offset;
 
         // 打开时从“透明 + 上移 + 斜着”过渡到终态；关闭时直接复位，等下次打开再播。
         Mask.Opacity = IsOpen ? 1 : 0;

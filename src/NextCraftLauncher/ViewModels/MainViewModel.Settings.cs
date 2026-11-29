@@ -36,6 +36,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
+    partial void OnReduceMotionChanged(bool value)
+    {
+        _settings.ReduceMotion = value;
+        _settings.Save();
+        Motion.Apply(value);
+    }
+
     partial void OnOpenFolderAfterModDownloadChanged(bool value)
     {
         _settings.OpenFolderAfterModDownload = value;

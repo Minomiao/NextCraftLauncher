@@ -14,6 +14,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NextCraftLauncher.Theme;
 using NextCraftLauncher.ViewModels;
 
 namespace NextCraftLauncher.Views;
@@ -175,6 +176,14 @@ public partial class DownloadView : UserControl
         }
 
         var delay = TimeSpan.FromMilliseconds(index * 55);
+
+        if (Motion.Reduced)
+        {
+            control.Transitions = null;
+            control.Opacity = 1;
+            control.Margin = new Thickness(0);
+            return;
+        }
 
         // 先落定起始状态，再挂过渡，避免这一下复位被当成动画播放。
         control.Transitions = null;

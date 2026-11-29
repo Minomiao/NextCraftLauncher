@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NextCraftLauncher.Theme;
 using NextCraftLauncher.ViewModels;
 
 namespace NextCraftLauncher.Views;
@@ -54,6 +55,16 @@ public partial class LaunchView : UserControl
         },
     };
 
+    private static readonly Transitions PlusRotation = new()
+    {
+        new DoubleTransition
+        {
+            Property = RotateTransform.AngleProperty,
+            Duration = TimeSpan.FromMilliseconds(120),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
     private readonly TranslateTransform _pillOffset = new();
     private readonly RotateTransform _plusRotation = new();
     private MainViewModel? _viewModel;
@@ -70,15 +81,7 @@ public partial class LaunchView : UserControl
 
         AddFolderPlusIcon.RenderTransformOrigin = RelativePoint.Center;
         AddFolderPlusIcon.RenderTransform = _plusRotation;
-        _plusRotation.Transitions = new Transitions
-        {
-            new DoubleTransition
-            {
-                Property = RotateTransform.AngleProperty,
-                Duration = TimeSpan.FromMilliseconds(120),
-                Easing = new CubicEaseOut(),
-            },
-        };
+        _plusRotation.Transitions = Motion.Reduced ? null : PlusRotation;
 
         // 高亮只跟随选中项，不响应拖动；位置在布局完成与账号类型变化时同步。
         AccountSwitch.LayoutUpdated += (_, _) => SnapAccountPill(animate: false);
@@ -188,6 +191,7 @@ public partial class LaunchView : UserControl
     {
         var open = !ImportMenuPanel.IsVisible;
         ImportMenuPanel.IsVisible = open;
+        _plusRotation.Transitions = Motion.Reduced ? null : PlusRotation;
         _plusRotation.Angle = open ? 45 : 0;
 
         if (!open) return;
@@ -210,6 +214,17 @@ public partial class LaunchView : UserControl
         if (IconOptionsPanel.IsVisible)
         {
             CloseIconPicker();
+            return;
+        }
+
+        if (Motion.Reduced)
+        {
+            IconOptionsPanel.Transitions = null;
+            IconOptionsPanel.RenderTransform = null;
+            IconOptionsPanel.Opacity = 1;
+            IconOptionsPanel.IsVisible = true;
+            IconPickerChevron.Classes.Set("expanded", true);
+            Dispatcher.UIThread.Post(() => IconOptionsPanel.BringIntoView(), DispatcherPriority.Background);
             return;
         }
 
@@ -381,6 +396,8 @@ public partial class LaunchView : UserControl
     /// <summary>开关高亮的过渡；状态未变时不重复赋值。</summary>
     private void SetAnimated(bool animate)
     {
+        animate &= !Motion.Reduced;
+
         if (_pillAnimated == animate) return;
 
         _pillAnimated = animate;

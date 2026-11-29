@@ -216,12 +216,6 @@
                 Background="{DynamicResource OverlayMaskBrush}"
                 Opacity="0"
                 IsVisible="False">
-            <Border.Transitions>
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.32" Easing="CubicEaseOut" />
-                </Transitions>
-            </Border.Transitions>
-
             <Border x:Name="VersionInputCard"
                     Width="420"
                     Padding="24"
@@ -230,11 +224,6 @@
                     Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
-                <Border.Transitions>
-                    <Transitions>
-                        <DoubleTransition Property="Opacity" Duration="0:0:0.32" Easing="CubicEaseOut" />
-                    </Transitions>
-                </Border.Transitions>
                 <StackPanel Spacing="12">
                     <TextBlock Text="{Binding VersionInputTitle}" Classes="title" />
                     <TextBox x:Name="VersionInputBox"

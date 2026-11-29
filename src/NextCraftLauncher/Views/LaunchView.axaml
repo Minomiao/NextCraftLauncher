@@ -64,10 +64,10 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.action:pointerover /template/ ContentPresenter">
@@ -581,7 +581,7 @@
 
                 <!-- 版本设置：左侧分栏，具体内容暂未实现；版本名显示在标题栏 -->
                 <Grid IsVisible="{Binding IsVersionDetailOpen}"
-                      ColumnDefinitions="176,1,*"
+                      ColumnDefinitions="200,1,*"
                       ColumnSpacing="16">
                     <StackPanel x:Name="VersionSettingsSideBar"
                                 Spacing="2"
@@ -607,12 +607,11 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,12,0">
-                        <StackPanel Width="540"
-                                    HorizontalAlignment="Left"
-                                    Spacing="14"
+                        <StackPanel HorizontalAlignment="Stretch"
+                                    Spacing="18"
                                     Margin="0,2,0,0">
 
-                            <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="图标" Classes="fieldLabel" />
                                 <ComboBox Grid.Column="1"
                                           Width="280"
@@ -637,7 +636,7 @@
                                 </ComboBox>
                             </Grid>
 
-                            <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="16">
                                 <TextBlock Text="版本名" Classes="fieldLabel" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding VersionSettingsVersion.Id}"
@@ -652,11 +651,11 @@
 
                             <Border Classes="hline" />
 
-                            <Grid ColumnDefinitions="76,*" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="文件夹" Classes="fieldLabel" />
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
-                                            Spacing="6">
+                                            Spacing="8">
                                     <Button Content="版本"
                                             Classes="action"
                                             Command="{Binding OpenVersionFolderCommand}" />
@@ -674,11 +673,11 @@
 
                             <Border Classes="hline" />
 
-                            <Grid ColumnDefinitions="76,*,Auto" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="16">
                                 <TextBlock Text="高级" Classes="fieldLabel" />
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
-                                            Spacing="6">
+                                            Spacing="8">
                                     <Button Content="导出启动脚本"
                                             Classes="action"
                                             Command="{Binding ExportLaunchScriptCommand}" />

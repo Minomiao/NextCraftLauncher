@@ -129,15 +129,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private static readonly (string Name, string Hex)[] AccentPresets =
     {
         ("蓝", "#0078D4"),
+        ("靛蓝", "#4B53BC"),
         ("青", "#00B7C3"),
+        ("薄荷", "#008B7D"),
+        ("松绿", "#0E7A5F"),
         ("绿", "#107C10"),
+        ("抹茶", "#6C8E2F"),
         ("橄榄", "#498205"),
         ("金", "#C77B00"),
         ("橙", "#CA5010"),
+        ("珊瑚", "#D9534F"),
         ("红", "#D13438"),
-        ("紫", "#8764B8"),
-        ("品红", "#B146C2"),
+        ("咖啡", "#8A5A44"),
+        ("樱粉", "#C2185B"),
         ("玫红", "#E3008C"),
+        ("品红", "#B146C2"),
+        ("紫", "#8764B8"),
+        ("石墨", "#5A6B7B"),
     };
 
     /// <summary>建好可选项，并按保存的主题色标记选中项。</summary>

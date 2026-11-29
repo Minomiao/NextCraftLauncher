@@ -419,10 +419,6 @@
                                           VerticalAlignment="Center"
                                           ToolTip.Tip="不播放页面进场、版本轮播、标题栏与弹窗动画。" />
                         </Grid>
-
-                        <TextBlock Text="页面、轮播与弹窗会直接显示终态；按钮悬停与进度条的短过渡保留。"
-                                   Classes="caption"
-                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

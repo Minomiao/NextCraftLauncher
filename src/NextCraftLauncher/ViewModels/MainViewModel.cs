@@ -58,6 +58,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings = AppSettings.Load();
         _reduceMotion = _settings.ReduceMotion;
         Motion.Apply(_settings.ReduceMotion);
+        _selectedThemeModeIndex = (int)_settings.ThemeMode;
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
         _playerName = _settings.PlayerName;
@@ -118,6 +119,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>主题可选颜色（外观页）。</summary>
     public ObservableCollection<AccentOptionViewModel> AccentOptions { get; } = new();
+
+    /// <summary>外观页的深浅色选项；索引与 <see cref="ThemeMode"/> 一致。</summary>
+    public IReadOnlyList<string> ThemeModeOptions { get; } = new[] { "跟随系统", "浅色", "深色" };
 
     /// <summary>「跟随系统」选项：单独一行显示，圆形色块里是系统强调色。</summary>
     public AccentOptionViewModel SystemAccentOption { get; private set; } = null!;
@@ -521,6 +525,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>减弱动画效果。</summary>
     [ObservableProperty] private bool _reduceMotion;
+
+    /// <summary>界面深浅色：0 跟随系统，1 浅色，2 深色。</summary>
+    [ObservableProperty] private int _selectedThemeModeIndex;
 
     /// <summary>Mod 下载完成后自动打开所在文件夹。</summary>
     [ObservableProperty] private bool _openFolderAfterModDownload;

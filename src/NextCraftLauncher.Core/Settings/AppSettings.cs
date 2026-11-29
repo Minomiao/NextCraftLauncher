@@ -53,6 +53,10 @@ public sealed class AppSettings
     /// <summary>外观主题色（<c>#RRGGBB</c>）；为空表示跟随系统强调色。</summary>
     public string? ThemeAccent { get; set; }
 
+    /// <summary>界面深浅色模式；默认跟随系统。</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ThemeMode ThemeMode { get; set; } = ThemeMode.System;
+
     /// <summary>减弱动画效果：不再播放页面进场、轮播、标题栏与弹窗动画。</summary>
     public bool ReduceMotion { get; set; }
 

@@ -33,6 +33,7 @@
 - 错误 / 警告色固定（`ErrorFill*`、`ErrorTextBrush`、`Warning*`），不随主题变化，不要改；
 - 常用：`SoftButtonBrush`（灰色胶囊）、`PanelFill*`（浮层 / 悬浮）、`DividerBrush`（1px 分隔线）、
   `AccentFill*` / `AccentTextBrush` / `AccentBorderBrush`、`OnFillTextBrush`（填充上的文字）。
+- 深浅色在设置 → 外观的「颜色深浅」里选：跟随系统 / 浅色 / 深色，对应 `settings.json` 的 `ThemeMode`。
 
 视图里不要写死 `#RRGGBB`。
 

@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using NextCraftLauncher.Core.Logging;
 using NextCraftLauncher.Core.Settings;
@@ -36,6 +37,14 @@ public partial class App : Application
             LauncherLog.Error("注册颜色资源失败", exception);
             throw;
         }
+
+        // 深浅色模式在建窗口前应用，避免启动画面与主窗口先按系统主题绘制再切换。
+        RequestedThemeVariant = AppSettings.Load().ThemeMode switch
+        {
+            ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
 
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             LauncherLog.Error("未处理异常", args.ExceptionObject as Exception);

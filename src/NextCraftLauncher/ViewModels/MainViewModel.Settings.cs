@@ -10,7 +10,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using NextCraftLauncher.Core.Auth;
 using NextCraftLauncher.Core.Java;
@@ -41,6 +43,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.ReduceMotion = value;
         _settings.Save();
         Motion.Apply(value);
+    }
+
+    partial void OnSelectedThemeModeIndexChanged(int value)
+    {
+        if (value is < 0 or > 2) return;
+
+        var mode = (ThemeMode)value;
+        _settings.ThemeMode = mode;
+        _settings.Save();
+
+        if (Application.Current is { } application)
+        {
+            application.RequestedThemeVariant = mode switch
+            {
+                ThemeMode.Light => ThemeVariant.Light,
+                ThemeMode.Dark => ThemeVariant.Dark,
+                _ => ThemeVariant.Default,
+            };
+        }
     }
 
     partial void OnOpenFolderAfterModDownloadChanged(bool value)

@@ -236,12 +236,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (versionDirectory is not null)
                 {
                     _settings.VersionIcons.TryGetValue(versionDirectory, out var icon);
-                    _settings.VersionDescriptions.TryGetValue(versionDirectory, out var description);
-                    version.ApplyMetadata(
-                        icon,
-                        description,
-                        _settings.FavoriteVersions.Any(path =>
-                            string.Equals(path, versionDirectory, StringComparison.OrdinalIgnoreCase)));
+                    version.ApplyIcon(icon);
                 }
 
                 Versions.Add(version);

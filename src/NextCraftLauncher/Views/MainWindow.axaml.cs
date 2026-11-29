@@ -771,18 +771,50 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.PropertyName != nameof(MainViewModel.IsMessageCardOpen)) return;
-
-        if (_viewModel?.IsMessageCardOpen == true)
+        if (e.PropertyName != nameof(MainViewModel.IsMessageCardOpen) &&
+            e.PropertyName != nameof(MainViewModel.IsVersionInputDialogOpen))
         {
-            var effect = new BlurEffect { Radius = 0 };
-            ContentRoot.Effect = effect;
-            _ = BackdropBlurAnimation.RunAsync(effect);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen) &&
+            _viewModel?.IsVersionInputDialogOpen == true)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    VersionInputBox.Focus();
+                    VersionInputBox.SelectAll();
+                },
+                DispatcherPriority.Background);
+        }
+
+        var overlayOpen = _viewModel?.IsMessageCardOpen == true ||
+                          _viewModel?.IsVersionInputDialogOpen == true;
+
+        if (overlayOpen)
+        {
+            if (ContentRoot.Effect is null)
+            {
+                var effect = new BlurEffect { Radius = 0 };
+                ContentRoot.Effect = effect;
+                _ = BackdropBlurAnimation.RunAsync(effect);
+            }
         }
         else
         {
             ContentRoot.Effect = null;
         }
+    }
+
+    /// <summary>改名对话框里按 Enter 直接确认。</summary>
+    private void OnVersionInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        if (_viewModel?.ConfirmVersionInputCommand.CanExecute(null) != true) return;
+
+        _viewModel.ConfirmVersionInputCommand.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>打开应用内的 Microsoft 登录窗口；用户关闭窗口时返回被取消。</summary>

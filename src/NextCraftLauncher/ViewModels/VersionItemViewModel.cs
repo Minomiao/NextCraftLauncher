@@ -10,7 +10,6 @@ public sealed partial class VersionItemViewModel : ObservableObject
     public VersionItemViewModel(VersionSummary summary)
     {
         Summary = summary;
-        _subtitle = DefaultSubtitle;
         _iconName = VersionIcon.NameFor(summary);
     }
 
@@ -20,22 +19,13 @@ public sealed partial class VersionItemViewModel : ObservableObject
 
     public string DirectoryPath => Path.GetDirectoryName(Summary.JsonPath) ?? string.Empty;
 
-    /// <summary>没有自定义描述时默认显示的类型 / Java 信息。</summary>
-    public string DefaultSubtitle => $"{(Summary.Loader ?? Summary.TypeLabel)} · Java {Summary.RequiredJava}";
-
-    [ObservableProperty] private string _subtitle;
+    public string Subtitle => $"{(Summary.Loader ?? Summary.TypeLabel)} · Java {Summary.RequiredJava}";
 
     [ObservableProperty] private string _iconName;
 
-    [ObservableProperty] private bool _isFavorite;
-
-    /// <summary>套用用户为这个版本设置的图标 / 描述 / 收藏状态。</summary>
-    public void ApplyMetadata(string? icon, string? description, bool favorite)
-    {
-        IconName = string.IsNullOrWhiteSpace(icon) ? VersionIcon.NameFor(Summary) : icon;
-        Subtitle = string.IsNullOrWhiteSpace(description) ? DefaultSubtitle : description;
-        IsFavorite = favorite;
-    }
+    /// <summary>套用用户为这个版本选择的图标；为空时回到按加载器 / 类型自动判定。</summary>
+    public void ApplyIcon(string? icon)
+        => IconName = string.IsNullOrWhiteSpace(icon) ? VersionIcon.NameFor(Summary) : icon;
 
     /// <summary>
     /// 启动页轮播里的版本名：长名字缩小字号，保证整名显示而不是被截断。

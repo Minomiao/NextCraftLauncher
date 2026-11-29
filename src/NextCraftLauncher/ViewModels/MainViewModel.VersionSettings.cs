@@ -28,14 +28,7 @@ public sealed record VersionIconOption(string Label, string? IconName)
 
 public partial class MainViewModel
 {
-    private enum VersionInputMode
-    {
-        Rename,
-        Description,
-    }
-
     private bool _loadingVersionSettings;
-    private VersionInputMode _versionInputMode;
     private VersionItemViewModel? _versionInputTarget;
 
     public IReadOnlyList<VersionIconOption> VersionIconOptions { get; } = new VersionIconOption[]
@@ -60,10 +53,6 @@ public partial class MainViewModel
 
     [ObservableProperty] private int _selectedVersionIconIndex;
 
-    [ObservableProperty] private bool _isVersionFavorite;
-
-    public string VersionFavoriteButtonText => IsVersionFavorite ? "移出收藏夹" : "加入收藏夹";
-
     [ObservableProperty] private bool _isVersionInputDialogOpen;
 
     [ObservableProperty] private string _versionInputTitle = string.Empty;
@@ -77,9 +66,6 @@ public partial class MainViewModel
     /// <summary>导出启动脚本时选择保存路径（建议文件名，默认目录）→ 完整路径。</summary>
     public Func<string, string, Task<string?>>? LaunchScriptSavePicker { get; set; }
 
-    partial void OnIsVersionFavoriteChanged(bool value)
-        => OnPropertyChanged(nameof(VersionFavoriteButtonText));
-
     partial void OnSelectedVersionIconIndexChanged(int value)
         => ApplyVersionIcon(value);
 
@@ -89,11 +75,7 @@ public partial class MainViewModel
     private static string? VersionKey(VersionItemViewModel version)
         => AppSettings.NormalizePath(version.DirectoryPath);
 
-    private bool IsFavoriteVersion(string key)
-        => _settings.FavoriteVersions.Any(item =>
-            string.Equals(item, key, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>打开设置页时，把该版本当前的图标 / 收藏状态填进界面。</summary>
+    /// <summary>打开设置页时，把该版本当前的图标填进界面。</summary>
     private void LoadVersionSettingsState(VersionItemViewModel version)
     {
         var key = VersionKey(version);
@@ -103,14 +85,11 @@ public partial class MainViewModel
         {
             var icon = key is not null && _settings.VersionIcons.TryGetValue(key, out var value) ? value : null;
             SelectedVersionIconIndex = Math.Max(0, IndexOfIcon(icon));
-            IsVersionFavorite = key is not null && IsFavoriteVersion(key);
         }
         finally
         {
             _loadingVersionSettings = false;
         }
-
-        OnPropertyChanged(nameof(VersionFavoriteButtonText));
     }
 
     private int IndexOfIcon(string? icon)
@@ -140,40 +119,9 @@ public partial class MainViewModel
         else _settings.VersionIcons[key] = icon;
 
         _settings.Save();
-        ApplyVersionMetadata(version);
-    }
 
-    private void ApplyVersionMetadata(VersionItemViewModel version)
-    {
-        var key = VersionKey(version);
-        if (key is null)
-        {
-            version.ApplyMetadata(null, null, false);
-            return;
-        }
-
-        _settings.VersionIcons.TryGetValue(key, out var icon);
-        _settings.VersionDescriptions.TryGetValue(key, out var description);
-        version.ApplyMetadata(icon, description, IsFavoriteVersion(key));
-    }
-
-    [RelayCommand]
-    private void ToggleVersionFavorite()
-    {
-        var version = VersionSettingsVersion;
-        var key = version is null ? null : VersionKey(version);
-        if (version is null || key is null) return;
-
-        var index = _settings.FavoriteVersions.FindIndex(item =>
-            string.Equals(item, key, StringComparison.OrdinalIgnoreCase));
-
-        if (index >= 0) _settings.FavoriteVersions.RemoveAt(index);
-        else _settings.FavoriteVersions.Add(key);
-
-        _settings.Save();
-
-        IsVersionFavorite = index < 0;
-        ApplyVersionMetadata(version);
+        _settings.VersionIcons.TryGetValue(key, out var effective);
+        version.ApplyIcon(effective);
     }
 
     [RelayCommand]
@@ -182,27 +130,9 @@ public partial class MainViewModel
         var version = VersionSettingsVersion;
         if (version is null) return;
 
-        _versionInputMode = VersionInputMode.Rename;
         _versionInputTarget = version;
         VersionInputTitle = "修改版本名";
         VersionInputValue = version.Id;
-        VersionInputError = null;
-        IsVersionInputDialogOpen = true;
-    }
-
-    [RelayCommand]
-    private void BeginEditVersionDescription()
-    {
-        var version = VersionSettingsVersion;
-        var key = version is null ? null : VersionKey(version);
-        if (version is null || key is null) return;
-
-        _versionInputMode = VersionInputMode.Description;
-        _versionInputTarget = version;
-        VersionInputTitle = "修改版本描述";
-        VersionInputValue = _settings.VersionDescriptions.TryGetValue(key, out var description)
-            ? description
-            : string.Empty;
         VersionInputError = null;
         IsVersionInputDialogOpen = true;
     }
@@ -221,14 +151,6 @@ public partial class MainViewModel
         var version = _versionInputTarget;
         if (version is null) return;
 
-        if (_versionInputMode == VersionInputMode.Description)
-        {
-            ApplyVersionDescription(version, VersionInputValue.Trim());
-            IsVersionInputDialogOpen = false;
-            _versionInputTarget = null;
-            return;
-        }
-
         var newId = VersionInputValue.Trim();
         if (string.Equals(newId, version.Id, StringComparison.Ordinal))
         {
@@ -246,18 +168,6 @@ public partial class MainViewModel
 
         IsVersionInputDialogOpen = false;
         await RenameVersionAsync(version, newId);
-    }
-
-    private void ApplyVersionDescription(VersionItemViewModel version, string description)
-    {
-        var key = VersionKey(version);
-        if (key is null) return;
-
-        if (description.Length == 0) _settings.VersionDescriptions.Remove(key);
-        else _settings.VersionDescriptions[key] = description;
-
-        _settings.Save();
-        ApplyVersionMetadata(version);
     }
 
     private string? ValidateVersionName(string newId)
@@ -368,13 +278,6 @@ public partial class MainViewModel
     {
         if (_settings.VersionIcons.Remove(oldDir, out var icon))
             _settings.VersionIcons[newDir] = icon;
-
-        if (_settings.VersionDescriptions.Remove(oldDir, out var description))
-            _settings.VersionDescriptions[newDir] = description;
-
-        var favorite = _settings.FavoriteVersions.FindIndex(item =>
-            string.Equals(item, oldDir, StringComparison.OrdinalIgnoreCase));
-        if (favorite >= 0) _settings.FavoriteVersions[favorite] = newDir;
 
         var hidden = _settings.HiddenVersions.FindIndex(item =>
             string.Equals(item, oldDir, StringComparison.OrdinalIgnoreCase));

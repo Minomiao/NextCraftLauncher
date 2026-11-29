@@ -516,15 +516,9 @@
                                                                 Block="{Binding IconName}" />
 
                                             <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                                    <controls:IconView Icon="star"
-                                                                       IconSize="10"
-                                                                       IsVisible="{Binding IsFavorite}"
-                                                                       VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Id}"
-                                                               Classes="bodyStrong"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
+                                                <TextBlock Text="{Binding Id}"
+                                                           Classes="bodyStrong"
+                                                           TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Subtitle}"
                                                            Classes="caption"
                                                            TextTrimming="CharacterEllipsis" />
@@ -614,16 +608,6 @@
                                         Height="32"
                                         Padding="14,0"
                                         Command="{Binding BeginRenameVersionCommand}" />
-                                <Button Content="修改版本描述"
-                                        Classes="soft"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Command="{Binding BeginEditVersionDescriptionCommand}" />
-                                <Button Content="{Binding VersionFavoriteButtonText}"
-                                        Classes="soft"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Command="{Binding ToggleVersionFavoriteCommand}" />
                             </StackPanel>
 
                             <Border Classes="hline" Margin="0,8" />
@@ -683,44 +667,6 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-
-                <!-- 修改版本名 / 描述 -->
-                <Border IsVisible="{Binding IsVersionInputDialogOpen}"
-                        Background="{DynamicResource OverlayMaskBrush}">
-                    <Border Width="420"
-                            Padding="24"
-                            CornerRadius="12"
-                            Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="{Binding VersionInputTitle}" Classes="title" />
-                            <TextBox x:Name="VersionInputBox"
-                                     Text="{Binding VersionInputValue}"
-                                     Classes="toolbar"
-                                     MaxLength="64"
-                                     KeyDown="OnVersionInputKeyDown" />
-                            <TextBlock Text="{Binding VersionInputError}"
-                                       Classes="caption"
-                                       Foreground="{DynamicResource ErrorTextBrush}"
-                                       IsVisible="{Binding HasVersionInputError}"
-                                       TextWrapping="Wrap" />
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="8"
-                                        HorizontalAlignment="Right">
-                                <Button Content="取消"
-                                        Height="32"
-                                        Padding="14,0"
-                                        Command="{Binding CancelVersionInputCommand}" />
-                                <Button Content="确定"
-                                        Classes="primary"
-                                        Height="32"
-                                        Padding="18,0"
-                                        Command="{Binding ConfirmVersionInputCommand}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </Border>
             </Grid>
     </Grid>
 </UserControl>

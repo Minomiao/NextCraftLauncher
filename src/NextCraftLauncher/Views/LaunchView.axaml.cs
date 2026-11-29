@@ -103,20 +103,6 @@ public partial class LaunchView : UserControl
             return;
         }
 
-        // 打开改名 / 描述对话框时把焦点放进输入框。
-        if (e.PropertyName == nameof(MainViewModel.IsVersionInputDialogOpen) &&
-            _viewModel?.IsVersionInputDialogOpen == true)
-        {
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    VersionInputBox.Focus();
-                    VersionInputBox.SelectAll();
-                },
-                DispatcherPriority.Background);
-            return;
-        }
-
         // 进入版本设置：同步设起始值，避免先亮出一帧再归零造成的闪烁。
         if (e.PropertyName == nameof(MainViewModel.IsVersionDetailOpen))
         {
@@ -349,15 +335,6 @@ public partial class LaunchView : UserControl
         });
 
         return file?.Path.LocalPath;
-    }
-
-    private void OnVersionInputKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        if (_viewModel?.ConfirmVersionInputCommand.CanExecute(null) != true) return;
-
-        _viewModel.ConfirmVersionInputCommand.Execute(null);
-        e.Handled = true;
     }
 
     private async void OnAddGameFolderClick(object? sender, RoutedEventArgs e)

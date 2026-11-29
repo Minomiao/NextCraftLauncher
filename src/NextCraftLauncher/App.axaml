@@ -42,6 +42,13 @@
             <Setter Property="StrokeThickness" Value="1.25" />
             <Setter Property="Opacity" Value="{DynamicResource TextOpacityTertiary}" />
             <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="0:0:0.15"
+                                                   Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="controls|IconView.chevron.expanded">
             <Setter Property="RenderTransform" Value="rotate(90deg)" />

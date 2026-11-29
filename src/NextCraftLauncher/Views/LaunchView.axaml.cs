@@ -109,6 +109,7 @@ public partial class LaunchView : UserControl
             if (_viewModel?.IsVersionDetailOpen == true)
             {
                 CloseImportMenu();
+                CloseIconPicker();
                 EnterAnimation.Play(VersionSettingsSideBar.Children, -18, 60, 180, 240);
             }
             return;
@@ -147,6 +148,45 @@ public partial class LaunchView : UserControl
 
         ImportMenuPanel.IsVisible = false;
         _plusRotation.Angle = 0;
+    }
+
+    /// <summary>展开 / 收起内联图标列表。</summary>
+    private void OnToggleIconPickerClick(object? sender, RoutedEventArgs e)
+    {
+        if (IconOptionsPanel.IsVisible)
+        {
+            CloseIconPicker();
+            return;
+        }
+
+        IconOptionsPanel.IsVisible = true;
+        IconPickerChevron.Classes.Set("expanded", true);
+        Dispatcher.UIThread.Post(() => IconOptionsPanel.BringIntoView(), DispatcherPriority.Background);
+    }
+
+    /// <summary>键盘改变选中项时也把列表收起来。</summary>
+    private void OnIconOptionSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (IconOptionsPanel.IsVisible) CloseIconPicker();
+    }
+
+    /// <summary>点中某一项就收起；拖动滚动条释放时不收起。</summary>
+    private void OnIconOptionPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!IconOptionsPanel.IsVisible) return;
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        if (e.Source is not Visual source) return;
+        if (source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is null) return;
+
+        CloseIconPicker();
+    }
+
+    private void CloseIconPicker()
+    {
+        if (!IconOptionsPanel.IsVisible) return;
+
+        IconOptionsPanel.IsVisible = false;
+        IconPickerChevron.Classes.Set("expanded", false);
     }
 
     /// <summary>切换游戏文件夹后，右侧版本列表重新进场。</summary>

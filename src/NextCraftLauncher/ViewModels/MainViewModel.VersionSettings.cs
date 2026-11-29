@@ -53,6 +53,12 @@ public partial class MainViewModel
 
     [ObservableProperty] private int _selectedVersionIconIndex;
 
+    /// <summary>收起状态下显示当前图标项的内容。</summary>
+    public VersionIconOption SelectedVersionIcon =>
+        SelectedVersionIconIndex >= 0 && SelectedVersionIconIndex < VersionIconOptions.Count
+            ? VersionIconOptions[SelectedVersionIconIndex]
+            : VersionIconOptions[0];
+
     [ObservableProperty] private bool _isVersionInputDialogOpen;
 
     [ObservableProperty] private string _versionInputTitle = string.Empty;
@@ -67,7 +73,10 @@ public partial class MainViewModel
     public Func<string, string, Task<string?>>? LaunchScriptSavePicker { get; set; }
 
     partial void OnSelectedVersionIconIndexChanged(int value)
-        => ApplyVersionIcon(value);
+    {
+        OnPropertyChanged(nameof(SelectedVersionIcon));
+        ApplyVersionIcon(value);
+    }
 
     partial void OnVersionInputErrorChanged(string? value)
         => OnPropertyChanged(nameof(HasVersionInputError));

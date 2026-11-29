@@ -194,7 +194,7 @@ public class ArcCarousel : UserControl
         if (_animating && Math.Abs(index - _page) < 1.5) return;
 
         _velocity = 0;
-        _target = Normalize(_page + ShortestDelta(index - _page, _entries.Count), _entries.Count);
+        _target = _page + ShortestDelta(index - _page, _entries.Count);
         ApplyAll();
         EnsureFrames();
 
@@ -266,22 +266,22 @@ public class ArcCarousel : UserControl
             return;
         }
 
-        // 与目标页的环形最短距离，避免跨过首尾时绕一大圈。
-        var remaining = ShortestDelta(_target - _page, count);
+        // 目标与当前位置都不做环形归一：连续滚动时目标会累积多页，
+        // 用最短环差会把「往前走很多页」折成「往后退几页」。
+        var remaining = _target - _page;
 
         // 1. 弹簧：速度向目标页加速，阻尼让它收敛，略带一点过冲。
         _velocity += remaining * Stiffness * delta;
         _velocity *= Math.Exp(-Friction * delta);
 
         // 2. 推进位置。
-        _page = Normalize(_page + _velocity * delta, count);
-        _target = Normalize(_target, count);
+        _page += _velocity * delta;
 
         ApplyAll();
         SyncSelection();
 
         // 3. 停稳判定（用推进后的位置重新计算剩余距离）。
-        var left = ShortestDelta(_target - _page, count);
+        var left = _target - _page;
         var settled = Math.Abs(left) < 0.004 && Math.Abs(_velocity) < 0.03;
         if (!settled)
         {
@@ -290,6 +290,7 @@ public class ArcCarousel : UserControl
         }
 
         _page = Normalize(_target, count);
+        _target = _page;
         _velocity = 0;
         ApplyAll();
         SyncSelection();

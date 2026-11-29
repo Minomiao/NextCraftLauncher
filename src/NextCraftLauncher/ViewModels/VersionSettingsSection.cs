@@ -5,5 +5,6 @@ public enum VersionSettingsSection
 {
     Settings,
     Mods,
+    ResourcePacks,
     Export,
 }

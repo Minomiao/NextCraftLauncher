@@ -744,6 +744,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsVersionModsSelected => CurrentVersionSettingsSection == VersionSettingsSection.Mods;
 
+    public bool IsVersionResourcePacksSelected => CurrentVersionSettingsSection == VersionSettingsSection.ResourcePacks;
+
     public bool IsVersionExportSelected => CurrentVersionSettingsSection == VersionSettingsSection.Export;
 
     /// <summary>版本区块打开时，标题栏显示版本名或「版本管理」。</summary>
@@ -984,6 +986,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsVersionSettingsSelected));
         OnPropertyChanged(nameof(IsVersionModsSelected));
+        OnPropertyChanged(nameof(IsVersionResourcePacksSelected));
         OnPropertyChanged(nameof(IsVersionExportSelected));
     }
 

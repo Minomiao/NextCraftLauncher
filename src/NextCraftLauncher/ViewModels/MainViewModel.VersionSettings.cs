@@ -15,6 +15,7 @@ using NextCraftLauncher.Core.Launch;
 using NextCraftLauncher.Core.Logging;
 using NextCraftLauncher.Core.Minecraft;
 using NextCraftLauncher.Core.Settings;
+using NextCraftLauncher.Core.Util;
 using NextCraftLauncher.Download;
 using NextCraftLauncher.Download.Minecraft;
 
@@ -59,6 +60,19 @@ public partial class MainViewModel
             ? VersionIconOptions[SelectedVersionIconIndex]
             : VersionIconOptions[0];
 
+    /// <summary>该版本游戏目录里的 Mod（mods 下的 jar）。</summary>
+    public RangeObservableCollection<VersionContentItemViewModel> VersionMods { get; } = new();
+
+    /// <summary>该版本游戏目录里的材质包（resourcepacks 下的 zip 与文件夹）。</summary>
+    public RangeObservableCollection<VersionContentItemViewModel> VersionResourcePacks { get; } = new();
+
+    public bool HasVersionMods => VersionMods.Count > 0;
+
+    public bool HasVersionResourcePacks => VersionResourcePacks.Count > 0;
+
+    [ObservableProperty] private string _versionModsCountText = string.Empty;
+    [ObservableProperty] private string _versionResourcePacksCountText = string.Empty;
+
     [ObservableProperty] private bool _isVersionInputDialogOpen;
 
     [ObservableProperty] private string _versionInputTitle = string.Empty;
@@ -99,7 +113,106 @@ public partial class MainViewModel
         {
             _loadingVersionSettings = false;
         }
+
+        _ = LoadVersionContentAsync(version);
     }
+
+    /// <summary>读取该版本的 mods / resourcepacks 目录；路径解析与文件扫描都在后台线程。</summary>
+    private async Task LoadVersionContentAsync(VersionItemViewModel version)
+    {
+        List<VersionContentItemViewModel> mods;
+        List<VersionContentItemViewModel> packs;
+
+        try
+        {
+            (mods, packs) = await Task.Run(() => ReadVersionContent(version), _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            LauncherLog.Warn($"读取版本内容失败：{exception.Message}");
+            return;
+        }
+
+        // 扫描期间可能已经切到别的版本，结果丢掉。
+        if (VersionSettingsVersion?.Id != version.Id) return;
+
+        VersionMods.ReplaceAll(mods);
+        VersionResourcePacks.ReplaceAll(packs);
+        VersionModsCountText = $"共 {mods.Count} 个";
+        VersionResourcePacksCountText = $"共 {packs.Count} 个";
+        OnPropertyChanged(nameof(HasVersionMods));
+        OnPropertyChanged(nameof(HasVersionResourcePacks));
+    }
+
+    private (List<VersionContentItemViewModel> Mods, List<VersionContentItemViewModel> Packs) ReadVersionContent(
+        VersionItemViewModel version)
+    {
+        var resolved = VersionResolver.Resolve(MinecraftDirectory, version.Id, _settings.DefaultIsolation);
+        var gameDirectory = resolved.Isolation.IsIsolated ? resolved.VersionDirectory : resolved.MinecraftDirectory;
+
+        return (ReadMods(Path.Combine(gameDirectory, "mods")),
+            ReadResourcePacks(Path.Combine(gameDirectory, "resourcepacks")));
+    }
+
+    private static List<VersionContentItemViewModel> ReadMods(string directory)
+    {
+        var items = new List<VersionContentItemViewModel>();
+
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                foreach (var path in Directory.EnumerateFiles(directory))
+                {
+                    if (!IsModFile(path)) continue;
+                    items.Add(VersionContentItemViewModel.ForMod(path));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LauncherLog.Warn($"读取 Mod 列表失败：{exception.Message}");
+        }
+
+        items.Sort((left, right) => NaturalStringComparer.Instance.Compare(left.Name, right.Name));
+        return items;
+    }
+
+    private static List<VersionContentItemViewModel> ReadResourcePacks(string directory)
+    {
+        var items = new List<VersionContentItemViewModel>();
+
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
+                {
+                    if (entry is FileInfo file && !IsResourcePackFile(file.Name)) continue;
+                    items.Add(VersionContentItemViewModel.ForResourcePack(entry));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LauncherLog.Warn($"读取材质包列表失败：{exception.Message}");
+        }
+
+        items.Sort((left, right) => NaturalStringComparer.Instance.Compare(left.Name, right.Name));
+        return items;
+    }
+
+    private static bool IsModFile(string path) =>
+        path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsResourcePackFile(string name) =>
+        name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase);
 
     private int IndexOfIcon(string? icon)
     {

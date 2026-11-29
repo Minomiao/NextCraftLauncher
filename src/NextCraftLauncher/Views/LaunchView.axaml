@@ -617,6 +617,10 @@
                                 Content="Mod"
                                 Command="{Binding ShowVersionModsCommand}" />
                         <Button Classes="side"
+                                Classes.selected="{Binding IsVersionResourcePacksSelected}"
+                                Content="材质"
+                                Command="{Binding ShowVersionResourcePacksCommand}" />
+                        <Button Classes="side"
                                 Classes.selected="{Binding IsVersionExportSelected}"
                                 Content="导出"
                                 Command="{Binding ShowVersionExportCommand}" />
@@ -764,6 +768,86 @@
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
+
+                    <!-- Mod：该版本 mods 目录里的内容 -->
+                    <Grid Grid.Column="2"
+                          IsVisible="{Binding IsVersionModsSelected}"
+                          RowDefinitions="Auto,*"
+                          RowSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Mod" Classes="subsection" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding VersionModsCountText}"
+                                       Classes="caption"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <ListBox ItemsSource="{Binding VersionMods}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0,0,14,0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:VersionContentItemViewModel">
+                                        <StackPanel Spacing="1" Margin="3,3">
+                                            <TextBlock Text="{Binding Name}"
+                                                       Classes="bodyStrong"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}"
+                                                       Classes="caption"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock Text="mods 文件夹里还没有 Mod。"
+                                       IsVisible="{Binding !HasVersionMods}"
+                                       Classes="placeholder"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- 材质：该版本 resourcepacks 目录里的内容 -->
+                    <Grid Grid.Column="2"
+                          IsVisible="{Binding IsVersionResourcePacksSelected}"
+                          RowDefinitions="Auto,*"
+                          RowSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="材质包" Classes="subsection" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding VersionResourcePacksCountText}"
+                                       Classes="caption"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <ListBox ItemsSource="{Binding VersionResourcePacks}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0,0,14,0">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:VersionContentItemViewModel">
+                                        <StackPanel Spacing="1" Margin="3,3">
+                                            <TextBlock Text="{Binding Name}"
+                                                       Classes="bodyStrong"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}"
+                                                       Classes="caption"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock Text="resourcepacks 文件夹里还没有材质包。"
+                                       IsVisible="{Binding !HasVersionResourcePacks}"
+                                       Classes="placeholder"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
 
                     <!-- 导出：左侧选择「导出」时显示 -->
                     <ScrollViewer Grid.Column="2"

@@ -359,7 +359,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ShowVersionSettings() => CurrentVersionSettingsSection = VersionSettingsSection.Settings;
 
     [RelayCommand]
-    private void ShowVersionMods() => CurrentVersionSettingsSection = VersionSettingsSection.Mods;
+    private void ShowVersionMods()
+    {
+        CurrentVersionSettingsSection = VersionSettingsSection.Mods;
+        if (VersionSettingsVersion is { } version) _ = LoadVersionContentAsync(version);
+    }
+
+    [RelayCommand]
+    private void ShowVersionResourcePacks()
+    {
+        CurrentVersionSettingsSection = VersionSettingsSection.ResourcePacks;
+        if (VersionSettingsVersion is { } version) _ = LoadVersionContentAsync(version);
+    }
 
     [RelayCommand]
     private void ShowVersionExport() => CurrentVersionSettingsSection = VersionSettingsSection.Export;

@@ -43,6 +43,17 @@ public partial class LaunchView : UserControl
         },
     };
 
+    /// <summary>图标列表展开时的淡入。</summary>
+    private static readonly Transitions PanelFadeIn = new()
+    {
+        new DoubleTransition
+        {
+            Property = Visual.OpacityProperty,
+            Duration = TimeSpan.FromMilliseconds(160),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
     private readonly TranslateTransform _pillOffset = new();
     private readonly RotateTransform _plusRotation = new();
     private MainViewModel? _viewModel;
@@ -159,8 +170,33 @@ public partial class LaunchView : UserControl
             return;
         }
 
+        // 淡入并轻微下移，避免列表直接弹出来。
+        var slide = new TranslateTransform(0, -6);
+        slide.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = TranslateTransform.YProperty,
+                Duration = TimeSpan.FromMilliseconds(160),
+                Easing = new CubicEaseOut(),
+            },
+        };
+
+        IconOptionsPanel.Transitions = PanelFadeIn;
+        IconOptionsPanel.RenderTransform = slide;
+        IconOptionsPanel.Opacity = 0;
         IconOptionsPanel.IsVisible = true;
         IconPickerChevron.Classes.Set("expanded", true);
+
+        // 等这一帧记下起始值，再设终点，过渡才会真正播放。
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                IconOptionsPanel.Opacity = 1;
+                slide.Y = 0;
+            },
+            DispatcherPriority.Background);
+
         Dispatcher.UIThread.Post(() => IconOptionsPanel.BringIntoView(), DispatcherPriority.Background);
     }
 

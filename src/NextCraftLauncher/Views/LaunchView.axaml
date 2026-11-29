@@ -632,66 +632,72 @@
                                     Spacing="28"
                                     Margin="0,12,0,0">
 
-                            <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
-                                <TextBlock Text="图标" Classes="fieldLabel" />
-                                <StackPanel Grid.Column="1"
-                                            Spacing="8"
-                                            Margin="0,0,8,0">
-                                    <Button x:Name="IconPickerToggle"
-                                            Classes="iconPicker"
-                                            Click="OnToggleIconPickerClick">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                            <controls:BlockIcon Width="20"
-                                                                Height="20"
-                                                                AlignToOutline="True"
-                                                                Block="{Binding SelectedVersionIcon.IconName}"
-                                                                IsVisible="{Binding SelectedVersionIcon.HasIcon}"
-                                                                VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding SelectedVersionIcon.Label}"
-                                                       VerticalAlignment="Center" />
-                                            <controls:IconView x:Name="IconPickerChevron"
-                                                               Grid.Column="2"
-                                                               Icon="chevron"
-                                                               Classes="chevron"
-                                                               VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                            <Grid ColumnDefinitions="88,*"
+                                  ColumnSpacing="16"
+                                  RowDefinitions="32,Auto">
+                                <TextBlock Grid.Row="0"
+                                           Text="图标"
+                                           Classes="fieldLabel" />
+                                <Button x:Name="IconPickerToggle"
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        Classes="iconPicker"
+                                        Margin="0,0,8,0"
+                                        Click="OnToggleIconPickerClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                        <controls:BlockIcon Width="20"
+                                                            Height="20"
+                                                            AlignToOutline="True"
+                                                            Block="{Binding SelectedVersionIcon.IconName}"
+                                                            IsVisible="{Binding SelectedVersionIcon.HasIcon}"
+                                                            VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding SelectedVersionIcon.Label}"
+                                                   VerticalAlignment="Center" />
+                                        <controls:IconView x:Name="IconPickerChevron"
+                                                           Grid.Column="2"
+                                                           Icon="chevron"
+                                                           Classes="chevron"
+                                                           VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
 
-                                    <!-- 内联展开的图标列表：内容多时自身滚动 -->
-                                    <Border x:Name="IconOptionsPanel"
-                                            IsVisible="False"
-                                            Background="{DynamicResource PanelFillBrush}"
-                                            CornerRadius="8"
-                                            Padding="4">
-                                        <ListBox MaxHeight="220"
-                                                 Padding="0"
-                                                 Background="Transparent"
-                                                 BorderThickness="0"
-                                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                                 ItemsSource="{Binding VersionIconOptions}"
-                                                 SelectedIndex="{Binding SelectedVersionIconIndex}"
-                                                 SelectionChanged="OnIconOptionSelectionChanged"
-                                                 PointerReleased="OnIconOptionPointerReleased">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:VersionIconOption">
-                                                    <StackPanel Orientation="Horizontal"
-                                                                Spacing="8"
-                                                                Margin="2,3">
-                                                        <controls:BlockIcon Width="20"
-                                                                            Height="20"
-                                                                            AlignToOutline="True"
-                                                                            Block="{Binding IconName}"
-                                                                            IsVisible="{Binding HasIcon}"
-                                                                            VerticalAlignment="Center" />
-                                                        <TextBlock Text="{Binding Label}"
-                                                                   VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </Border>
-                                </StackPanel>
+                                <!-- 内联展开的图标列表：内容多时自身滚动 -->
+                                <Border Grid.Row="1"
+                                        Grid.Column="1"
+                                        x:Name="IconOptionsPanel"
+                                        IsVisible="False"
+                                        Margin="0,8,8,0"
+                                        Background="{DynamicResource PanelFillBrush}"
+                                        CornerRadius="8"
+                                        Padding="4">
+                                    <ListBox MaxHeight="220"
+                                             Padding="0"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ItemsSource="{Binding VersionIconOptions}"
+                                             SelectedIndex="{Binding SelectedVersionIconIndex}"
+                                             SelectionChanged="OnIconOptionSelectionChanged"
+                                             PointerReleased="OnIconOptionPointerReleased">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:VersionIconOption">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="8"
+                                                            Margin="2,3">
+                                                    <controls:BlockIcon Width="20"
+                                                                        Height="20"
+                                                                        AlignToOutline="True"
+                                                                        Block="{Binding IconName}"
+                                                                        IsVisible="{Binding HasIcon}"
+                                                                        VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Label}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="88,*,Auto" ColumnSpacing="16">

@@ -654,27 +654,30 @@
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="文件夹" Classes="fieldLabel" />
-                                <StackPanel Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            Spacing="12"
-                                            HorizontalAlignment="Center">
+                                <Grid Grid.Column="1"
+                                      ColumnDefinitions="*,*,*,*"
+                                      ColumnSpacing="12"
+                                      Margin="0,0,8,0">
                                     <Button Content="版本"
                                             Classes="action"
-                                            MinWidth="84"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding OpenVersionFolderCommand}" />
-                                    <Button Content="存档"
+                                    <Button Grid.Column="1"
+                                            Content="存档"
                                             Classes="action"
-                                            MinWidth="84"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding OpenSavesFolderCommand}" />
-                                    <Button Content="Mod"
+                                    <Button Grid.Column="2"
+                                            Content="Mod"
                                             Classes="action"
-                                            MinWidth="84"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding OpenModsFolderCommand}" />
-                                    <Button Content="截图"
+                                    <Button Grid.Column="3"
+                                            Content="截图"
                                             Classes="action"
-                                            MinWidth="84"
+                                            HorizontalAlignment="Stretch"
                                             Command="{Binding OpenScreenshotsFolderCommand}" />
-                                </StackPanel>
+                                </Grid>
                             </Grid>
 
                             <Border Classes="hline" />

@@ -71,9 +71,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>由视图提供的应用内登录窗口；为 <c>null</c> 时退回设备码登录。</summary>
     public Func<CancellationToken, Task<MicrosoftSignInAttempt>>? MicrosoftSignInHandler { get; set; }
 
+    /// <summary>没有配置客户端 ID 时，正版登录入口保持关闭。</summary>
+    public bool CanUseMicrosoftLogin => MicrosoftAuthProviders.IsConfigured;
+
     [RelayCommand]
     private async Task LoginMicrosoftAsync()
     {
+        if (MicrosoftAuthProviders.Current is null)
+        {
+            Status = "正版登录尚未配置客户端 ID。";
+            return;
+        }
+
         if (IsLoggingIn) return;
 
         _loginCts?.Cancel();
@@ -131,7 +140,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>优先用应用内登录窗口拿到 Live 令牌；窗口不可用时退回设备码流程。</summary>
     private async Task<LiveTokens?> WaitForLiveTokensAsync(CancellationToken cancellationToken)
     {
-        if (MicrosoftSignInHandler is { } signIn)
+        var provider = MicrosoftAuthProviders.Current
+                       ?? throw new InvalidOperationException("正版登录尚未配置客户端 ID。");
+
+        if (provider.SupportsBrowserSignIn && MicrosoftSignInHandler is { } signIn)
         {
             Status = "正在打开 Microsoft 登录窗口…";
             var attempt = await signIn(cancellationToken);
@@ -144,11 +156,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             LauncherLog.Warn("无法打开 Microsoft 登录窗口，改用设备码登录。");
         }
 
-        // 没有 WebView2 运行时（或窗口创建失败）时，用手机/浏览器输码登录。
+        // 没有 WebView2 运行时（或当前客户端不支持浏览器登录）时，用手机/浏览器输码登录。
         IsLoginDialogOpen = true;
         LoginStatusText = "正在获取登录代码…";
 
-        var device = await MicrosoftAuth.RequestDeviceCodeAsync(cancellationToken);
+        var device = await provider.RequestDeviceCodeAsync(cancellationToken);
         LoginUserCode = device.UserCode;
         LoginVerificationUri = device.VerificationUri;
         LoginStatusText = $"请打开 {device.VerificationUri} 并输入下方代码";
@@ -160,7 +172,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             await Task.Delay(interval, cancellationToken);
 
-            var tokens = await MicrosoftAuth.PollDeviceCodeAsync(device.DeviceCode, cancellationToken);
+            var tokens = await provider.PollDeviceCodeAsync(device.DeviceCode, cancellationToken);
             if (tokens is not null) return tokens;
         }
 
@@ -208,7 +220,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("正版登录已过期，请重新登录。");
 
         Status = "正在刷新正版账号…";
-        var tokens = await MicrosoftAuth.RefreshAsync(_account.RefreshToken, cancellationToken);
+        var provider = MicrosoftAuthProviders.Current
+                       ?? throw new InvalidOperationException("正版登录尚未配置客户端 ID。");
+        var tokens = await provider.RefreshAsync(_account.RefreshToken, cancellationToken);
         var result = await MicrosoftAuth.FinishLoginAsync(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
 
         _account.RefreshToken = string.IsNullOrEmpty(tokens.RefreshToken) ? _account.RefreshToken : tokens.RefreshToken;

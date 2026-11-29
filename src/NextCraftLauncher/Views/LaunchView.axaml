@@ -305,10 +305,16 @@
                                 <Button Classes="toolbar soft"
                                         Content="登录"
                                         Command="{Binding LoginMicrosoftCommand}"
+                                        IsEnabled="{Binding CanUseMicrosoftLogin}"
+                                        ToolTip.Tip="正版登录尚未配置客户端 ID"
+                                        ToolTip.ShowOnDisabled="True"
                                         IsVisible="{Binding !HasMicrosoftAccount}" />
                                 <Button Classes="toolbar soft"
                                         Content="切换账号"
                                         Command="{Binding LoginMicrosoftCommand}"
+                                        IsEnabled="{Binding CanUseMicrosoftLogin}"
+                                        ToolTip.Tip="正版登录尚未配置客户端 ID"
+                                        ToolTip.ShowOnDisabled="True"
                                         IsVisible="{Binding HasMicrosoftAccount}" />
                                 <Button Classes="toolbar soft"
                                         Content="退出"

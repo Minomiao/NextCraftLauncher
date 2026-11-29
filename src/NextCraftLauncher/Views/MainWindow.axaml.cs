@@ -871,7 +871,11 @@ public partial class MainWindow : Window
     /// <summary>打开应用内的 Microsoft 登录窗口；用户关闭窗口时返回被取消。</summary>
     private async Task<MicrosoftSignInAttempt> ShowMicrosoftSignInAsync(CancellationToken cancellationToken)
     {
-        var window = new MicrosoftSignInWindow();
+        // 当前客户端不支持浏览器登录（例如自建 v2 应用）时直接交给设备码流程。
+        if (MicrosoftAuthProviders.Current is not { SupportsBrowserSignIn: true } provider)
+            return new MicrosoftSignInAttempt(false, null);
+
+        var window = new MicrosoftSignInWindow(provider);
 
         try
         {

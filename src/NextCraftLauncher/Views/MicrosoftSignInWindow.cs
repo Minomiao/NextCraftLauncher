@@ -18,12 +18,15 @@ namespace NextCraftLauncher.Views;
 /// </summary>
 public sealed class MicrosoftSignInWindow : Window
 {
+    private readonly IMicrosoftAuthProvider _provider;
     private CoreWebView2Environment? _environment;
     private CoreWebView2Controller? _controller;
     private bool _finished;
 
-    public MicrosoftSignInWindow()
+    public MicrosoftSignInWindow(IMicrosoftAuthProvider provider)
     {
+        _provider = provider;
+
         Title = "登录 Microsoft 账户";
         Width = 520;
         Height = 720;
@@ -71,7 +74,7 @@ public sealed class MicrosoftSignInWindow : Window
             };
 
             _controller.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
-            core.Navigate(MicrosoftAuth.CreateAuthorizeUrl());
+            core.Navigate(_provider.CreateAuthorizeUrl());
             LauncherLog.Info($"已打开 Microsoft 登录窗口（WebView2 {_environment.BrowserVersionString}）。");
         }
         catch (WebView2RuntimeNotFoundException exception)
@@ -91,12 +94,12 @@ public sealed class MicrosoftSignInWindow : Window
     private void Inspect(string? url)
     {
         if (_finished || string.IsNullOrEmpty(url)) return;
-        if (!url.StartsWith(MicrosoftAuth.RedirectUri, StringComparison.OrdinalIgnoreCase)) return;
+        if (!url.StartsWith(_provider.RedirectUri, StringComparison.OrdinalIgnoreCase)) return;
 
         LiveTokens? tokens;
         try
         {
-            tokens = MicrosoftAuth.ParseRedirect(new Uri(url));
+            tokens = _provider.ParseRedirect(new Uri(url));
         }
         catch (Exception exception)
         {

@@ -2,7 +2,7 @@
 
 ## 启动器目录 `NCL`
 
-固定放在启动器 exe 同级的 `NCL` 文件夹（`AppSettings.DataDirectory`），不写入注册表或用户配置目录。
+固定位于启动器 exe 同级的 `NCL` 目录（`AppSettings.DataDirectory`），不写入注册表或用户配置目录。
 
 | 路径 | 内容 |
 | --- | --- |
@@ -13,7 +13,7 @@
 | `NCL/user/resourcepacks/<项目名>/` | 通过启动器下载的材质包 |
 | `NCL/cache/` | 全部可重建的缓存，删除后会自动重新获取 |
 
-`NCL/cache` 中值得知道的文件：
+`NCL/cache` 中需要了解的文件：
 
 | 路径 | 内容 |
 | --- | --- |
@@ -30,8 +30,8 @@ Mod 相关缓存（图标 / 搜索 / 文件列表）总量不超过 500 MB，超
 
 ## 游戏目录
 
-默认是 `%APPDATA%\.minecraft`（`AppSettings.GetDefaultMinecraftDirectory`），可以在界面里添加或切换多个游戏目录；
-每个目录上次选中的版本、隐藏的版本、每个版本的图标覆盖都记录在 `settings.json` 里。
+默认是 `%APPDATA%\.minecraft`（`AppSettings.GetDefaultMinecraftDirectory`），可在界面中添加或切换多个游戏目录；
+每个目录上次选中的版本、隐藏的版本以及各版本的图标覆盖均记录在 `settings.json`。
 
 ## 版本隔离下的路径
 
@@ -45,5 +45,5 @@ Mod 相关缓存（图标 / 搜索 / 文件列表）总量不超过 500 MB，超
 | 材质包 | `versions/<版本>/resourcepacks` | `.minecraft/resourcepacks` |
 | 截图 | `versions/<版本>/screenshots` | `.minecraft/screenshots` |
 
-版本设置页的「Mod / 材质」分栏与「文件夹」按钮都按这个规则取路径，
+版本设置页的「Mod / 材质」分栏与「文件夹」按钮均按此规则解析路径，
 `Core/Minecraft/VersionResolver.Resolve` 会返回隔离信息。

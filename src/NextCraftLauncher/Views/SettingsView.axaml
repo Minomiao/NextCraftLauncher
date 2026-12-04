@@ -73,6 +73,10 @@
                     Classes.selected="{Binding IsSettingsAppearanceSelected}"
                     Content="外观"
                     Command="{Binding ShowSettingsAppearanceCommand}" />
+            <Button Classes="side"
+                    Classes.selected="{Binding IsSettingsExperimentalSelected}"
+                    Content="实验性功能"
+                    Command="{Binding ShowSettingsExperimentalCommand}" />
         </StackPanel>
 
 
@@ -431,6 +435,38 @@
                                           IsChecked="{Binding ReduceMotion}"
                                           VerticalAlignment="Center"
                                           ToolTip.Tip="不播放页面进场、版本轮播、标题栏与弹窗动画。" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 实验性功能：尚未稳定的选项集中在此 -->
+            <ScrollViewer IsVisible="{Binding IsSettingsExperimentalSelected}"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ExperimentalSettingsPanel" Width="550" HorizontalAlignment="Left">
+
+                    <TextBlock Text="实验性功能" Classes="section" />
+
+                    <TextBlock Text="此处的功能仍处于验证阶段，行为可能随版本调整或移除。"
+                               Classes="bodyMuted"
+                               TextWrapping="Wrap"
+                               Margin="0,10,0,0" />
+
+                    <Border Classes="divider" Margin="0,22,0,0" />
+
+                    <StackPanel Spacing="12" Margin="0,18,0,0">
+                        <TextBlock Text="账号" Classes="group" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock Text="显示正版 / 离线切换"
+                                       Classes="fieldLabel"
+                                       VerticalAlignment="Center" />
+                            <ToggleSwitch Grid.Column="1"
+                                          OnContent=""
+                                          OffContent=""
+                                          IsChecked="{Binding ShowAccountSwitch}"
+                                          VerticalAlignment="Center" />
                         </Grid>
                     </StackPanel>
                 </StackPanel>

@@ -58,6 +58,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings = AppSettings.Load();
         _reduceMotion = _settings.ReduceMotion;
         Motion.Apply(_settings.ReduceMotion);
+        _showAccountSwitch = _settings.ShowAccountSwitch;
         _selectedThemeModeIndex = (int)_settings.ThemeMode;
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
@@ -534,6 +535,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>减弱动画效果。</summary>
     [ObservableProperty] private bool _reduceMotion;
 
+    [ObservableProperty] private bool _showAccountSwitch;
+
     /// <summary>界面深浅色：0 跟随系统，1 浅色，2 深色。</summary>
     [ObservableProperty] private int _selectedThemeModeIndex;
 
@@ -781,6 +784,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsSettingsAppearanceSelected => CurrentSettingsSection == SettingsSection.Appearance;
 
+    public bool IsSettingsExperimentalSelected => CurrentSettingsSection == SettingsSection.Experimental;
+
     public bool IsDownloadVersionsSelected => CurrentDownloadSection == DownloadSection.Versions;
 
     public bool IsDownloadModsSelected => CurrentDownloadSection == DownloadSection.Mods;
@@ -1000,6 +1005,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsSettingsLaunchSelected));
         OnPropertyChanged(nameof(IsSettingsDownloadSelected));
         OnPropertyChanged(nameof(IsSettingsAppearanceSelected));
+        OnPropertyChanged(nameof(IsSettingsExperimentalSelected));
     }
 
     partial void OnCurrentVersionSettingsSectionChanged(VersionSettingsSection value)

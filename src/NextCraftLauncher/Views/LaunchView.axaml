@@ -351,6 +351,7 @@
 
                 <!-- 顶部账号切换：共享高亮可按住拖动，与顶部导航一致 -->
                 <Panel x:Name="AccountSwitch"
+                       IsVisible="{Binding ShowAccountSwitch}"
                        VerticalAlignment="Top"
                        HorizontalAlignment="Center"
                        Margin="0,6,0,0">

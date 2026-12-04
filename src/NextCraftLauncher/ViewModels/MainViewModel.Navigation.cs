@@ -264,6 +264,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ShowSettingsAppearance() => CurrentSettingsSection = SettingsSection.Appearance;
 
+    [RelayCommand]
+    private void ShowSettingsExperimental() => CurrentSettingsSection = SettingsSection.Experimental;
+
     /// <summary>标题栏的返回按钮：按当前所在的子页面决定退回哪里。</summary>
     [RelayCommand]
     private void GoBack()

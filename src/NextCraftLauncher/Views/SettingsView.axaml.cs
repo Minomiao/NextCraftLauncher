@@ -86,6 +86,7 @@ public partial class SettingsView : UserControl
             SettingsSection.Launch => LaunchSettingsPanel,
             SettingsSection.Download => DownloadSettingsPanel,
             SettingsSection.Appearance => AppearanceSettingsPanel,
+            SettingsSection.Experimental => ExperimentalSettingsPanel,
             _ => null,
         };
 

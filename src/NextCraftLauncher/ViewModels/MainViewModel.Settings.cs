@@ -45,6 +45,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Motion.Apply(value);
     }
 
+    partial void OnShowAccountSwitchChanged(bool value)
+    {
+        _settings.ShowAccountSwitch = value;
+        _settings.Save();
+    }
+
     partial void OnSelectedThemeModeIndexChanged(int value)
     {
         if (value is < 0 or > 2) return;

@@ -66,7 +66,7 @@ NextCraftLauncher.sln
 
 ## 设置与账号
 
-- 设置是 `NCL/settings.json`，模型见 `Core/Settings/AppSettings.cs`；启动、下载、外观三组
+- 设置是 `NCL/settings.json`，模型见 `Core/Settings/AppSettings.cs`；启动、下载、外观、实验性功能四组
   对应的界面分栏在 `ViewModels/SettingsSection.cs`。
 - 账号单独存 `NCL/account.json`（`Core/Auth/AccountStore.cs`），保存刷新令牌、Minecraft
   访问令牌与过期时间；刷新令牌以明文保存，不应分享该文件。

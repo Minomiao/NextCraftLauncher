@@ -241,10 +241,86 @@
             <!-- 启动 -->
             <Grid IsVisible="{Binding IsStartSectionSelected}">
 
+                <!-- 隐藏的方块方案，保留但不参与代码
+                <Panel Width="160"
+                       Height="160"
+                       Margin="24,0,0,24"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Bottom"
+                       IsVisible="False"
+                       IsHitTestVisible="False">
+                    <controls:BlockIcon x:Name="PreviousBlock"
+                                        Width="160"
+                                        Height="160"
+                                        Yaw="25"
+                                        Pitch="22"
+                                        Billboard="False"
+                                        IsVisible="False" />
+                    <controls:BlockIcon x:Name="VersionBlock"
+                                        Block="{Binding CurrentVersionBlock}"
+                                        Width="160"
+                                        Height="160"
+                                        Yaw="25"
+                                        Pitch="22"
+                                        Billboard="False" />
+                </Panel>
+                -->
+
+                <!-- 左下角同步轮播：显示各版本方块的正面 2D，靠近窗口边缘渐隐 -->
+                <Panel Width="320"
+                       Height="320"
+                       Margin="-16,0,0,-16"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Bottom"
+                       ZIndex="1">
+                    <Panel.OpacityMask>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,85%">
+                            <GradientStop Offset="0" Color="#00FFFFFF" />
+                            <GradientStop Offset="1" Color="#FFFFFFFF" />
+                        </LinearGradientBrush>
+                    </Panel.OpacityMask>
+
+                    <Panel>
+                        <Panel.OpacityMask>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="15%,0%">
+                                <GradientStop Offset="0" Color="#00FFFFFF" />
+                                <GradientStop Offset="1" Color="#FFFFFFFF" />
+                            </LinearGradientBrush>
+                        </Panel.OpacityMask>
+
+                        <controls:ArcCarousel Width="320"
+                                              Height="320"
+                                              CornerArc="True"
+                                              ItemsSource="{Binding Versions}"
+                                              SelectedItem="{Binding SelectedVersion}">
+                            <controls:ArcCarousel.ItemTemplate>
+                                <DataTemplate x:DataType="vm:VersionItemViewModel">
+                                    <Grid>
+                                        <Image Classes="halo"
+                                               Width="96"
+                                               Height="96"
+                                               Source="{Binding FrontHaloImage}"
+                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        <Image Width="96"
+                                               Height="96"
+                                               Source="{Binding FrontImage}"
+                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                    </Grid>
+                                </DataTemplate>
+                            </controls:ArcCarousel.ItemTemplate>
+                        </controls:ArcCarousel>
+                    </Panel>
+                </Panel>
+
                 <StackPanel Spacing="12"
                             MaxWidth="1000"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center">
+                    <!-- 只上移标题与轮播，下方内容保持原位 -->
+                    <StackPanel Spacing="12">
+                        <StackPanel.RenderTransform>
+                            <TranslateTransform Y="-40" />
+                        </StackPanel.RenderTransform>
                         <TextBlock Text="当前版本"
                                    Classes="meta"
                                    HorizontalAlignment="Center" />
@@ -269,11 +345,7 @@
                                 </DataTemplate>
                             </controls:ArcCarousel.ItemTemplate>
                         </controls:ArcCarousel>
-                        <TextBlock Text="{Binding CurrentJavaName}"
-                                   Classes="meta"
-                                   TextWrapping="NoWrap"
-                                   HorizontalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
 
                         <!-- 账号：离线游戏名输入框保持原来的位置；正版时名字与按钮在同一行居中 -->
                         <StackPanel Orientation="Horizontal"

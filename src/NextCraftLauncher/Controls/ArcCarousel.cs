@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -34,6 +35,10 @@ public class ArcCarousel : UserControl
     public static readonly StyledProperty<IDataTemplate?> ItemTemplateProperty =
         AvaloniaProperty.Register<ArcCarousel, IDataTemplate?>(nameof(ItemTemplate));
 
+    /// <summary>沿左下角 90° 弧线排布；条目不再沿横向移动。</summary>
+    public static readonly StyledProperty<bool> CornerArcProperty =
+        AvaloniaProperty.Register<ArcCarousel, bool>(nameof(CornerArc));
+
     /// <summary>弹簧刚度：越大越跟手，越小越“重”。</summary>
     private const double Stiffness = 60;
 
@@ -41,6 +46,10 @@ public class ArcCarousel : UserControl
     private const double Friction = 9;
 
     private const double MaxOffset = 2.4;
+
+    /// <summary>左下角弧线的半径；每页 40°。</summary>
+    private const double CornerArcRadius = 200;
+    private const double CornerStepAngle = 40;
 
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
 
@@ -50,6 +59,7 @@ public class ArcCarousel : UserControl
     private INotifyCollectionChanged? _observed;
     private bool _rebuildQueued;
     private bool _animating;
+    private bool _following;
     private bool _syncingSelection;
     private double _lastFrameSeconds = -1;
     private long _lastFrameTick;
@@ -71,6 +81,7 @@ public class ArcCarousel : UserControl
         // 没有背景的控件不参与命中测试，滚轮事件就永远到不了这里。
         Background = Brushes.Transparent;
 
+        SizeChanged += (_, _) => ApplyAll();
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
     }
 
@@ -79,6 +90,7 @@ public class ArcCarousel : UserControl
         ItemsSourceProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.Rebuild());
         ItemTemplateProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.Rebuild());
         SelectedItemProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.OnSelectedItemChanged());
+        CornerArcProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.ApplyAll());
     }
 
     public IEnumerable? ItemsSource
@@ -97,6 +109,12 @@ public class ArcCarousel : UserControl
     {
         get => GetValue(ItemTemplateProperty);
         set => SetValue(ItemTemplateProperty, value);
+    }
+
+    public bool CornerArc
+    {
+        get => GetValue(CornerArcProperty);
+        set => SetValue(CornerArcProperty, value);
     }
 
     // ------------------------------------------------------------ 构建
@@ -134,7 +152,7 @@ public class ArcCarousel : UserControl
                     VerticalAlignment = VerticalAlignment.Center,
                 };
 
-                var entry = new Entry(item, host);
+                var entry = new Entry(item, host) { Index = _entries.Count };
                 host.RenderTransform = entry.Group;
                 host.RenderTransformOrigin = RelativePoint.Center;
                 host.PointerPressed += (_, args) => OnItemPressed(entry, args);
@@ -153,8 +171,9 @@ public class ArcCarousel : UserControl
         _page = Math.Max(0, SelectedIndex());
         _target = _page;
         _velocity = 0;
-        ApplyAll();
+        _following = false;
         _animating = false;
+        ApplyAll();
     }
 
     /// <summary>版本列表是一次性批量替换的，合并成一次重建，避免逐项重建。</summary>
@@ -190,11 +209,17 @@ public class ArcCarousel : UserControl
         var index = SelectedIndex();
         if (index < 0) return;
 
-        // 自己滚动过程中同步过来的选中项不用处理，避免打断正在进行的滑动。
-        if (_animating && Math.Abs(index - _page) < 1.5) return;
+        // 自己滚动过程中同步过来的选中项不用处理，避免打断正在进行的滑动；
+        // 跟随期间的外部变化必须继续接收，否则会停在中途版本。
+        if (!_following && _animating && Math.Abs(index - _page) < 1.5) return;
 
+        // 外部改的选中项只跟随、不回写，避免与另一个同步的轮播互相拉扯。
+        _following = true;
         _velocity = 0;
-        _target = _page + ShortestDelta(index - _page, _entries.Count);
+
+        // 目标页必须落在整数位置，否则停下后会停在两页之间。
+        var count = _entries.Count;
+        _target = index + count * Math.Round((_page - index) / count);
         ApplyAll();
         EnsureFrames();
 
@@ -219,6 +244,8 @@ public class ArcCarousel : UserControl
             ApplyAll();
             SyncSelection();
             _animating = false;
+            _following = false;
+            ApplyAll();
             return;
         }
 
@@ -263,6 +290,7 @@ public class ArcCarousel : UserControl
         if (count == 0)
         {
             _animating = false;
+            _following = false;
             return;
         }
 
@@ -295,6 +323,8 @@ public class ArcCarousel : UserControl
         ApplyAll();
         SyncSelection();
         _animating = false;
+        _following = false;
+        ApplyAll();
     }
 
     /// <summary>把差值折算到 (-count/2, count/2]，用于环形最短路径。</summary>
@@ -328,6 +358,8 @@ public class ArcCarousel : UserControl
     /// <summary>经过哪一页就把选中项切到哪一页，这样滚过的每一页都会真正显示出来。</summary>
     private void SyncSelection()
     {
+        if (_following) return;
+
         var count = _entries.Count;
         if (count == 0) return;
 
@@ -356,27 +388,82 @@ public class ArcCarousel : UserControl
         return page < 0 ? page + count : page;
     }
 
-    /// <summary>把偏移量换算成横向弧线上的位置、角度、缩放与透明度。</summary>
-    private static void Apply(Entry entry)
+    /// <summary>把偏移量换算成弧线上的位置、角度、缩放与透明度。</summary>
+    private void Apply(Entry entry)
     {
         var offset = Math.Clamp(entry.Offset, -MaxOffset, MaxOffset);
         var distance = Math.Abs(offset);
 
-        entry.Translate.X = 340 * offset;
-        // 弧线向下凹：两侧比中间高（负号决定凹陷方向）。
-        entry.Translate.Y = -22 * offset * offset;
-        // 切线方向跟随弧线：右侧逆时针、左侧顺时针，两侧向外倾。
-        entry.Rotate.Angle = -offset * 4;
+        if (CornerArc)
+        {
+            // 以控件左下角为圆心：上一项在左侧边界，下一项在底边边界。
+            var angle = (45 - offset * CornerStepAngle) * Math.PI / 180;
+            entry.Translate.X = CornerArcRadius * Math.Cos(angle) - Bounds.Width / 2;
+            entry.Translate.Y = Bounds.Height / 2 - CornerArcRadius * Math.Sin(angle);
 
-        var scale = Math.Max(0.45, 1 - distance * 0.4);
-        entry.Scale.ScaleX = scale;
-        entry.Scale.ScaleY = scale;
+            // 正面沿径向朝外：底边项转 90°，中间项 45°，左侧项 0°。
+            var tilt = 0.0;
+            if (_animating && !Motion.Reduced)
+            {
+                var target = Math.Clamp(-_velocity * 2.5, -10, 10) * (0.4 + 0.6 * Math.Min(distance, 1));
+                entry.Tilt = entry.Tilt * 0.75 + target * 0.25;
+                tilt = entry.Tilt;
+            }
+            else
+            {
+                entry.Tilt = 0;
+            }
 
-        // 相邻项保留一部分透明度在两侧露出来，再往外的新渐隐。
-        entry.Host.Opacity = Math.Max(0, 1 - distance * 0.55);
+            entry.Rotate.Angle = 45 + offset * CornerStepAngle + tilt;
+        }
+        else
+        {
+            entry.Translate.X = 340 * offset;
+            // 弧线向下凹：两侧比中间高（负号决定凹陷方向）。
+            entry.Translate.Y = -22 * offset * offset;
+            // 切线方向跟随弧线：右侧逆时针、左侧顺时针，两侧向外倾。
+            entry.Rotate.Angle = -offset * 4;
+        }
 
-        // 越靠近中心的越在上层，避免两侧的项盖住当前项。
-        entry.Host.ZIndex = (int)Math.Round(100 - distance * 10);
+        var scale = CornerArc
+            ? 1 - 0.55 * Math.Min(distance, 1)
+            : Math.Max(0.45, 1 - distance * 0.4);
+        if (Math.Abs(entry.Scale.ScaleX - scale) > 0.0001)
+        {
+            entry.Scale.ScaleX = scale;
+            entry.Scale.ScaleY = scale;
+        }
+
+        // 平滑渐淡：不在半页处突变，回弹时不会反复跳变。
+        var opacity = CornerArc
+            ? Math.Max(0, 1 - 0.4 * Math.Min(distance, 1) - 0.6 * Math.Max(0, distance - 1))
+            : Math.Max(0, 1 - distance * 0.55);
+        if (Math.Abs(entry.Host.Opacity - opacity) > 0.001) entry.Host.Opacity = opacity;
+
+        var hitTest = !CornerArc || distance <= 1.01;
+        if (entry.Host.IsHitTestVisible != hitTest) entry.Host.IsHitTestVisible = hitTest;
+
+        var targetDistance = _entries.Count == 0
+            ? distance
+            : Math.Abs(ShortestDelta(entry.Index - _target, _entries.Count));
+        var isTarget = targetDistance <= 0.5;
+
+        // 柔化副本只作为背景；按目标页固定显示，回弹不参与。
+        if (entry.Halo is null)
+            entry.Halo = entry.Host.GetVisualDescendants().OfType<Image>()
+                .FirstOrDefault(image => image.Classes.Contains("halo"));
+
+        if (entry.Halo is not null)
+        {
+            var fade = CornerArc && !isTarget ? 0.6 : 0;
+            if (Math.Abs(entry.Halo.Opacity - fade) > 0.001) entry.Halo.Opacity = fade;
+        }
+
+        // 层级只随目标页变化，不随回弹逐帧重排。
+        var zIndex = CornerArc
+            ? (isTarget ? 1 : 0)
+            : (int)Math.Round(100 - distance * 10);
+        if (entry.Host.ZIndex != zIndex) entry.Host.ZIndex = zIndex;
 
         // 两侧的项可以点击翻页，给个手型光标。
         var clickable = distance > 0.5;
@@ -415,9 +502,11 @@ public class ArcCarousel : UserControl
     /// <summary>移动一格目标页。反向时先吃掉当前惯性，避免还没停下就多翻一页。</summary>
     private void ApplyStep(int step)
     {
+        _following = false;
+
         if (_velocity * step < 0) _velocity = 0;
 
-        _target += step;
+        _target = Math.Round(_target) + step;
         EnsureFrames();
     }
 
@@ -438,9 +527,15 @@ public class ArcCarousel : UserControl
 
         public object? Item { get; }
 
+        public int Index { get; init; }
+
         public Border Host { get; }
 
+        public Image? Halo { get; set; }
+
         public bool Clickable { get; set; }
+
+        public double Tilt { get; set; }
 
         public ScaleTransform Scale { get; } = new(1, 1);
 

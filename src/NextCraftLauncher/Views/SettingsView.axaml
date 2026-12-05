@@ -448,13 +448,6 @@
 
                     <TextBlock Text="实验性功能" Classes="section" />
 
-                    <TextBlock Text="此处的功能仍处于验证阶段，行为可能随版本调整或移除。"
-                               Classes="bodyMuted"
-                               TextWrapping="Wrap"
-                               Margin="0,10,0,0" />
-
-                    <Border Classes="divider" Margin="0,22,0,0" />
-
                     <StackPanel Spacing="12" Margin="0,18,0,0">
                         <TextBlock Text="账号" Classes="group" />
 

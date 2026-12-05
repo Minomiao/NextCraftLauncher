@@ -43,11 +43,19 @@ public sealed class BlockIcon : Control
     public static readonly StyledProperty<bool> AlignToOutlineProperty =
         AvaloniaProperty.Register<BlockIcon, bool>(nameof(AlignToOutline));
 
+    /// <summary>贴图是否始终朝向相机。关闭后按世界坐标旋转，平面贴图也会转动。</summary>
+    public static readonly StyledProperty<bool> BillboardProperty =
+        AvaloniaProperty.Register<BlockIcon, bool>(nameof(Billboard), true);
+
+    /// <summary>直接绘制正面贴图，不做三维投影与明暗处理。</summary>
+    public static readonly StyledProperty<bool> FlatProperty =
+        AvaloniaProperty.Register<BlockIcon, bool>(nameof(Flat));
+
     private const string AssetRoot = "avares://NextCraftLauncher/Assets/Icons/Blocks/";
 
     static BlockIcon()
     {
-        AffectsRender<BlockIcon>(BlockProperty, AlignToOutlineProperty, YawProperty, PitchProperty);
+        AffectsRender<BlockIcon>(BlockProperty, AlignToOutlineProperty, BillboardProperty, FlatProperty, YawProperty, PitchProperty);
     }
 
     public BlockIcon()
@@ -68,6 +76,18 @@ public sealed class BlockIcon : Control
         set => SetValue(AlignToOutlineProperty, value);
     }
 
+    public bool Billboard
+    {
+        get => GetValue(BillboardProperty);
+        set => SetValue(BillboardProperty, value);
+    }
+
+    public bool Flat
+    {
+        get => GetValue(FlatProperty);
+        set => SetValue(FlatProperty, value);
+    }
+
     public double Yaw
     {
         get => GetValue(YawProperty);
@@ -84,6 +104,22 @@ public sealed class BlockIcon : Control
     {
         var size = Math.Min(Bounds.Width, Bounds.Height);
         if (size <= 0) return;
+
+        if (Flat)
+        {
+            IImage? texture = SpriteTextures.For(Block)?.Image;
+            if (texture is null && BlockTextures.For(Block) is { } blockTextures) texture = blockTextures.Front;
+            if (texture is null) return;
+
+            var imageScale = size / Math.Max(texture.Size.Width, texture.Size.Height);
+            var width = texture.Size.Width * imageScale;
+            var height = texture.Size.Height * imageScale;
+
+            context.DrawImage(
+                texture,
+                new Rect((Bounds.Width - width) / 2, (Bounds.Height - height) / 2, width, height));
+            return;
+        }
 
         // 固定角度下优先用启动时预渲染好的图片，避免每次重建几何。
         if (Math.Abs(Yaw - IconCache.Yaw) < 0.001 &&
@@ -131,7 +167,7 @@ public sealed class BlockIcon : Control
         // 0. 有同名 Sprite 贴图时，把它渲染成有厚度的立体图形。
         var sprite = SpriteTextures.For(Block);
         var faces = sprite is not null
-            ? BuildSpriteFaces(sprite, Yaw, Pitch)
+            ? BuildSpriteFaces(sprite, Yaw, Pitch, Billboard)
             : (BlockTextures.For(Block) is { } textures
                 ? BuildFaces(textures, ModelFor(Block))
                 : null);
@@ -439,7 +475,7 @@ public sealed class BlockIcon : Control
 
     /// <summary>把一张像素图按不透明像素拉出厚度，当作一块有厚度的牌子来画。</summary>
     private static IEnumerable<Face> BuildSpriteFaces(
-        SpriteTextures sprite, double yawDegrees, double pitchDegrees)
+        SpriteTextures sprite, double yawDegrees, double pitchDegrees, bool billboard)
     {
         var width = sprite.Width;
         var height = sprite.Height;
@@ -448,22 +484,35 @@ public sealed class BlockIcon : Control
         var pixel = 1d / Math.Max(width, height);
         var half = Math.Max(2, Math.Round(Math.Min(width, height) * 0.22)) * pixel / 2;
 
-        var yaw = yawDegrees * Math.PI / 180;
-        var depth = CameraDirection(yawDegrees, pitchDegrees);
-        var right = new Point3(Math.Cos(yaw), 0, -Math.Sin(yaw));
+        Point3 plateRight;
+        Point3 plateNormal;
+        Point3 up;
 
-        // 屏幕里的“向上”：垂直于相机与 right，并缩放到投影长度为 1。
-        var up = Cross(depth, right);
-        var projectedUp = Project(up, yawDegrees, pitchDegrees);
-        var upLength = Math.Sqrt(projectedUp.X * projectedUp.X + projectedUp.Y * projectedUp.Y);
-        if (upLength < 1e-6) yield break;
-        up = up * (1 / upLength);
-        if (Project(up, yawDegrees, pitchDegrees).Y > 0) up = up * -1;
+        if (billboard)
+        {
+            var yaw = yawDegrees * Math.PI / 180;
+            var depth = CameraDirection(yawDegrees, pitchDegrees);
+            var right = new Point3(Math.Cos(yaw), 0, -Math.Sin(yaw));
 
-        // 绕屏幕竖直轴把牌子转一点，这样既不变形，又能看到厚度。
-        const double tilt = 22 * Math.PI / 180;
-        var plateRight = right * Math.Cos(tilt) + depth * Math.Sin(tilt);
-        var plateNormal = depth * Math.Cos(tilt) - right * Math.Sin(tilt);
+            // 屏幕里的“向上”：垂直于相机与 right，并缩放到投影长度为 1。
+            up = Cross(depth, right);
+            var projectedUp = Project(up, yawDegrees, pitchDegrees);
+            var upLength = Math.Sqrt(projectedUp.X * projectedUp.X + projectedUp.Y * projectedUp.Y);
+            if (upLength < 1e-6) yield break;
+            up = up * (1 / upLength);
+            if (Project(up, yawDegrees, pitchDegrees).Y > 0) up = up * -1;
+
+            // 绕屏幕竖直轴把牌子转一点，这样既不变形，又能看到厚度。
+            const double tilt = 22 * Math.PI / 180;
+            plateRight = right * Math.Cos(tilt) + depth * Math.Sin(tilt);
+            plateNormal = depth * Math.Cos(tilt) - right * Math.Sin(tilt);
+        }
+        else
+        {
+            plateRight = new Point3(1, 0, 0);
+            plateNormal = new Point3(0, 0, 1);
+            up = new Point3(0, 1, 0);
+        }
 
         Point3 At(double u, double v, double d) => new(
             plateRight.X * u + up.X * v + plateNormal.X * d,
@@ -572,15 +621,14 @@ public sealed class BlockIcon : Control
         var yaw = yawDegrees * Math.PI / 180;
         var pitch = pitchDegrees * Math.PI / 180;
 
-        var direction = new Point3(
-            Math.Tan(yaw),
-            Math.Tan(pitch) / Math.Cos(yaw),
-            1);
+        var cosYaw = Math.Cos(yaw);
+        var sinYaw = Math.Sin(yaw);
+        var cosPitch = Math.Cos(pitch);
+        var sinPitch = Math.Sin(pitch);
 
-        var length = Math.Sqrt(
-            direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
-
-        return new Point3(direction.X / length, direction.Y / length, direction.Z / length);
+        // 投影两个基向量的叉积。用 tan 表达在 yaw 接近 ±90° 时会发散，
+        // 使面剔除与排序在旋转经过侧面时突然翻转。
+        return new Point3(sinYaw * cosPitch, sinPitch, cosYaw * cosPitch);
     }
 
     private static double Dot(Point3 a, Point3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;

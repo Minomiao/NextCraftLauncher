@@ -75,13 +75,6 @@ public partial class LaunchView : UserControl
     private bool _pillAnimated;
     private bool _versionsAnimationQueued;
     private int _versionContentRevision;
-    // 隐藏的方块方案，暂不参与代码
-    // private bool _blockTransitionReady;
-    // private string? _shownBlock;
-    // private bool _blockAnimating;
-    // private double _blockAnimElapsed;
-    // private double _blockFadeStart;
-    // private double _lastBlockFrameSeconds = -1;
 
     /// <summary>右下角装饰唱片：圆形版贴图，放大时保持像素硬边。</summary>
     private static Bitmap? LoadCornerDisc()
@@ -174,11 +167,6 @@ public partial class LaunchView : UserControl
 
         _viewModel = DataContext as MainViewModel;
         _pillTarget = null;
-        // _blockTransitionReady = _viewModel?.SelectedVersion is not null;
-        // _shownBlock = _viewModel?.CurrentVersionBlock;
-        // _blockAnimating = false;
-        // PreviousBlock.IsVisible = false;
-        // VersionBlock.Opacity = 1;
 
         if (_viewModel is not null)
         {
@@ -193,13 +181,6 @@ public partial class LaunchView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // if (e.PropertyName == nameof(MainViewModel.CurrentVersionBlock))
-        // {
-        //     if (_blockTransitionReady) SwapBlock();
-        //     _blockTransitionReady = true;
-        //     _shownBlock = _viewModel?.CurrentVersionBlock;
-        // }
-
         if (e.PropertyName is nameof(MainViewModel.IsMicrosoftAccount) or nameof(MainViewModel.IsOfflineAccount))
         {
             SnapAccountPill(animate: true);
@@ -476,97 +457,6 @@ public partial class LaunchView : UserControl
             },
             DispatcherPriority.Background);
     }
-
-    /*
-    private const double BlockBaseYaw = 25;
-    private const double BlockSpinSeconds = 0.55;
-    private const double BlockFadeSeconds = 0.3;
-
-    private void SwapBlock()
-    {
-        var next = _viewModel?.CurrentVersionBlock;
-        if (string.IsNullOrEmpty(next)) return;
-
-        if (Motion.Reduced || string.IsNullOrEmpty(_shownBlock) || !VersionBlock.IsEffectivelyVisible)
-        {
-            FinishBlockAnimation();
-            return;
-        }
-
-        if (_blockAnimating)
-        {
-            // 中途切换：当前层提升为旧层，新方块从当前角度继续转完这一圈。
-            PreviousBlock.Block = _shownBlock;
-            PreviousBlock.Yaw = VersionBlock.Yaw;
-            PreviousBlock.Opacity = 1;
-            PreviousBlock.IsVisible = true;
-
-            VersionBlock.Opacity = 0;
-            VersionBlock.Yaw = PreviousBlock.Yaw;
-            _blockFadeStart = _blockAnimElapsed;
-            return;
-        }
-
-        PreviousBlock.Block = _shownBlock;
-        PreviousBlock.Yaw = BlockBaseYaw;
-        PreviousBlock.Opacity = 1;
-        PreviousBlock.IsVisible = true;
-
-        // 新方块从透明淡入，同时水平旋转一整圈。
-        VersionBlock.Opacity = 0;
-        VersionBlock.Yaw = BlockBaseYaw;
-        _blockAnimElapsed = 0;
-        _blockFadeStart = 0;
-        _lastBlockFrameSeconds = -1;
-
-        if (TopLevel.GetTopLevel(this) is not { } topLevel)
-        {
-            FinishBlockAnimation();
-            return;
-        }
-
-        _blockAnimating = true;
-        topLevel.RequestAnimationFrame(OnBlockAnimFrame);
-    }
-
-    private void OnBlockAnimFrame(TimeSpan timestamp)
-    {
-        if (!_blockAnimating) return;
-
-        var now = timestamp.TotalSeconds;
-        var delta = _lastBlockFrameSeconds < 0
-            ? 1.0 / 60
-            : Math.Clamp(now - _lastBlockFrameSeconds, 0, 0.05);
-        _lastBlockFrameSeconds = now;
-        _blockAnimElapsed += delta;
-
-        var progress = Math.Clamp(_blockAnimElapsed / BlockSpinSeconds, 0, 1);
-        var eased = progress * progress * (3 - 2 * progress);
-        VersionBlock.Yaw = BlockBaseYaw + 360 * eased;
-        PreviousBlock.Yaw = VersionBlock.Yaw;
-
-        var fade = Math.Clamp((_blockAnimElapsed - _blockFadeStart) / BlockFadeSeconds, 0, 1);
-        VersionBlock.Opacity = fade;
-        PreviousBlock.Opacity = 1 - fade;
-
-        if (progress < 1 && !Motion.Reduced && VersionBlock.IsEffectivelyVisible &&
-            TopLevel.GetTopLevel(this) is { } topLevel)
-        {
-            topLevel.RequestAnimationFrame(OnBlockAnimFrame);
-            return;
-        }
-
-        FinishBlockAnimation();
-    }
-
-    private void FinishBlockAnimation()
-    {
-        _blockAnimating = false;
-        PreviousBlock.IsVisible = false;
-        VersionBlock.Yaw = BlockBaseYaw;
-        VersionBlock.Opacity = 1;
-    }
-    */
 
     /// <summary>开关高亮的过渡；状态未变时不重复赋值。</summary>
     private void SetAnimated(bool animate)

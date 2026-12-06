@@ -852,9 +852,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public string CurrentVersionSubtitle => SelectedVersion?.Subtitle ?? "在左侧「版本」中选择一个版本";
 
 
-    /// <summary>当前版本图标用哪个图标：加载器优先，其次看原版版本类型。</summary>
-    public string CurrentVersionBlock => VersionIcon.NameFor(SelectedVersion?.Summary);
-
     public string CurrentJavaName => SelectedJava?.DisplayName ?? "未选择 Java";
 
     public string RequiredJavaDescription => _resolved is null
@@ -948,7 +945,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(CurrentVersionName));
         OnPropertyChanged(nameof(CurrentVersionSubtitle));
-        OnPropertyChanged(nameof(CurrentVersionBlock));
         OnPropertyChanged(nameof(CanManageSelectedVersion));
         _detailsTask = LoadDetailsAsync(value);
 

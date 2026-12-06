@@ -241,31 +241,6 @@
             <!-- 启动 -->
             <Grid IsVisible="{Binding IsStartSectionSelected}">
 
-                <!-- 隐藏的方块方案，保留但不参与代码
-                <Panel Width="160"
-                       Height="160"
-                       Margin="24,0,0,24"
-                       HorizontalAlignment="Left"
-                       VerticalAlignment="Bottom"
-                       IsVisible="False"
-                       IsHitTestVisible="False">
-                    <controls:BlockIcon x:Name="PreviousBlock"
-                                        Width="160"
-                                        Height="160"
-                                        Yaw="25"
-                                        Pitch="22"
-                                        Billboard="False"
-                                        IsVisible="False" />
-                    <controls:BlockIcon x:Name="VersionBlock"
-                                        Block="{Binding CurrentVersionBlock}"
-                                        Width="160"
-                                        Height="160"
-                                        Yaw="25"
-                                        Pitch="22"
-                                        Billboard="False" />
-                </Panel>
-                -->
-
                 <!-- 左下角同步轮播：显示各版本方块的正面 2D，靠近窗口边缘渐隐 -->
                 <Panel Width="320"
                        Height="320"

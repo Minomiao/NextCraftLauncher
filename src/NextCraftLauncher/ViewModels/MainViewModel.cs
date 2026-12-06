@@ -59,6 +59,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _reduceMotion = _settings.ReduceMotion;
         Motion.Apply(_settings.ReduceMotion);
         _showAccountSwitch = _settings.ShowAccountSwitch;
+        _showLaunchDecorations = _settings.ShowLaunchDecorations;
+        _selectedLaunchPageStyleIndex = (int)_settings.LaunchPageStyle;
         _selectedThemeModeIndex = (int)_settings.ThemeMode;
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
@@ -536,6 +538,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _reduceMotion;
 
     [ObservableProperty] private bool _showAccountSwitch;
+
+    /// <summary>实验性：启动页装饰开关。</summary>
+    [ObservableProperty] private bool _showLaunchDecorations;
+
+    /// <summary>启动页样式：0 简洁，1 丰富。</summary>
+    [ObservableProperty] private int _selectedLaunchPageStyleIndex;
+
+    /// <summary>启动页是否显示轮播与唱片：实验性开关开启且样式为丰富。</summary>
+    public bool ShowLaunchPageDecorations => ShowLaunchDecorations && SelectedLaunchPageStyleIndex == 1;
+
+    public bool IsSimpleLaunchStyleSelected => SelectedLaunchPageStyleIndex == 0;
+
+    public bool IsRichLaunchStyleSelected => SelectedLaunchPageStyleIndex == 1;
 
     /// <summary>界面深浅色：0 跟随系统，1 浅色，2 深色。</summary>
     [ObservableProperty] private int _selectedThemeModeIndex;

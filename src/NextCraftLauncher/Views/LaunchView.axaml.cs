@@ -130,15 +130,24 @@ public partial class LaunchView : UserControl
         _ = animation.RunAsync(CornerDisc);
     }
 
+    private bool _cornerDiscSpinStarted;
+
+    /// <summary>装饰显示后才开始转，隐藏时不占用渲染。</summary>
+    private void EnsureCornerDiscSpin()
+    {
+        if (_cornerDiscSpinStarted || Motion.Reduced || !CornerDiscDecoration.IsVisible) return;
+
+        _cornerDiscSpinStarted = true;
+        StartCornerDiscSpin();
+    }
+
     public LaunchView()
     {
         InitializeComponent();
 
         CornerDisc.Source = LoadCornerDisc();
-        CornerDisc.Loaded += (_, _) =>
-        {
-            if (!Motion.Reduced) StartCornerDiscSpin();
-        };
+        CornerDiscDecoration.Loaded += (_, _) => EnsureCornerDiscSpin();
+        CornerDiscDecoration.PropertyChanged += (_, _) => EnsureCornerDiscSpin();
 
         AccountPill.RenderTransform = _pillOffset;
 

@@ -272,6 +272,7 @@
                        Margin="-16,0,0,-16"
                        HorizontalAlignment="Left"
                        VerticalAlignment="Bottom"
+                       IsVisible="{Binding ShowLaunchPageDecorations}"
                        ZIndex="1">
                     <Panel.OpacityMask>
                         <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,85%">
@@ -313,12 +314,14 @@
                 </Panel>
 
                 <!-- 右下角唱片装饰：只露部分，靠近窗口右/下边缘渐隐 -->
-                <Panel Width="320"
+                <Panel x:Name="CornerDiscDecoration"
+                       Width="320"
                        Height="320"
                        Margin="0,0,-128,-128"
                        HorizontalAlignment="Right"
                        VerticalAlignment="Bottom"
                        IsHitTestVisible="False"
+                       IsVisible="{Binding ShowLaunchPageDecorations}"
                        ZIndex="1">
                     <Panel.OpacityMask>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,65%">

@@ -63,6 +63,13 @@ public sealed class AppSettings
     /// <summary>在启动页显示正版 / 离线切换。</summary>
     public bool ShowAccountSwitch { get; set; }
 
+    /// <summary>实验性：在启动页显示版本轮播与唱片装饰。</summary>
+    public bool ShowLaunchDecorations { get; set; }
+
+    /// <summary>启动页样式：默认简洁；丰富时显示上述装饰。</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public LaunchPageStyle LaunchPageStyle { get; set; } = LaunchPageStyle.Simple;
+
     /// <summary>Forge 版本列表的获取源（仅影响显示，默认自动）。</summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public DownloadMirror ForgeMirror { get; set; } = DownloadMirror.Automatic;

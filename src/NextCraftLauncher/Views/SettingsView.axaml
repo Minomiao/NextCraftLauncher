@@ -52,6 +52,64 @@
         <Style Selector="Button.swatch.selected">
             <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </Style>
+
+        <!-- 启动页样式卡片：整块可点，选中时描强调色 -->
+        <Style Selector="Button.styleCard">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="Button.styleCard /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.styleCard:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.styleCard:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style Selector="Border.styleFrame">
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+        </Style>
+        <Style Selector="Button.styleCard:pointerover Border.styleFrame">
+            <Setter Property="Background" Value="{DynamicResource PanelFillHoverBrush}" />
+        </Style>
+        <Style Selector="Button.styleCard.selected Border.styleFrame">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+        </Style>
+
+        <!-- 卡片里的线框预览 -->
+        <Style Selector="Border.stylePreview">
+            <Setter Property="Width" Value="140" />
+            <Setter Property="Height" Value="88" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource PanelFillBrush}" />
+        </Style>
+        <Style Selector="Rectangle.styleBar">
+            <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="Opacity" Value="0.35" />
+        </Style>
+        <Style Selector="Rectangle.styleBar.muted">
+            <Setter Property="Opacity" Value="0.2" />
+        </Style>
+        <Style Selector="Rectangle.styleOutline">
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Ellipse.styleArc">
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="176,1,*" ColumnSpacing="16">
@@ -407,6 +465,90 @@
                         </ItemsControl>
                     </StackPanel>
 
+                    <StackPanel Spacing="8"
+                                Margin="0,18,0,0"
+                                IsVisible="{Binding ShowLaunchDecorations}">
+                        <TextBlock Text="启动页面样式" Classes="group" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Classes="styleCard"
+                                    Classes.selected="{Binding IsSimpleLaunchStyleSelected}"
+                                    Command="{Binding SelectSimpleLaunchStyleCommand}"
+                                    ToolTip.Tip="只保留版本信息与启动按钮">
+                                <Border Classes="styleFrame">
+                                    <StackPanel Spacing="8">
+                                        <Border Classes="stylePreview">
+                                            <StackPanel HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        Spacing="4">
+                                                <Rectangle Classes="styleBar"
+                                                           Width="56" Height="5"
+                                                           RadiusX="2.5" RadiusY="2.5" />
+                                                <Rectangle Classes="styleBar muted"
+                                                           Width="34" Height="4"
+                                                           RadiusX="2" RadiusY="2" />
+                                                <Rectangle Classes="styleOutline"
+                                                           Width="44" Height="12"
+                                                           RadiusX="6" Margin="0,4,0,0" />
+                                                <Rectangle Classes="styleOutline"
+                                                           Width="44" Height="9"
+                                                           RadiusX="4.5" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="简洁"
+                                                   Classes="caption"
+                                                   HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+
+                            <Button Classes="styleCard"
+                                    Classes.selected="{Binding IsRichLaunchStyleSelected}"
+                                    Command="{Binding SelectRichLaunchStyleCommand}"
+                                    ToolTip.Tip="额外显示左下版本轮播与右下唱片">
+                                <Border Classes="styleFrame">
+                                    <StackPanel Spacing="8">
+                                        <Border Classes="stylePreview">
+                                            <Grid>
+                                                <Ellipse Classes="styleArc"
+                                                         Width="88" Height="88"
+                                                         HorizontalAlignment="Left"
+                                                         VerticalAlignment="Bottom"
+                                                         Margin="-60,0,0,-60" />
+                                                <Ellipse Classes="styleArc"
+                                                         Width="80" Height="80"
+                                                         HorizontalAlignment="Right"
+                                                         VerticalAlignment="Bottom"
+                                                         Margin="0,0,-54,-54" />
+                                                <StackPanel HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            Spacing="4">
+                                                    <Rectangle Classes="styleBar"
+                                                               Width="56" Height="5"
+                                                               RadiusX="2.5" RadiusY="2.5" />
+                                                    <Rectangle Classes="styleBar muted"
+                                                               Width="34" Height="4"
+                                                               RadiusX="2" RadiusY="2" />
+                                                    <Rectangle Classes="styleOutline"
+                                                               Width="44" Height="12"
+                                                               RadiusX="6" Margin="0,4,0,0" />
+                                                    <Rectangle Classes="styleOutline"
+                                                               Width="44" Height="9"
+                                                               RadiusX="4.5" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <TextBlock Text="丰富"
+                                                   Classes="caption"
+                                                   HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
                     <Border Classes="divider" Margin="0,22,0,0" />
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,18,0,0">
@@ -460,6 +602,24 @@
                                           OffContent=""
                                           IsChecked="{Binding ShowAccountSwitch}"
                                           VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+
+                    <Border Classes="divider" Margin="0,22,0,0" />
+
+                    <StackPanel Spacing="12" Margin="0,18,0,0">
+                        <TextBlock Text="启动页" Classes="group" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                            <TextBlock Text="启动页装饰"
+                                       Classes="fieldLabel"
+                                       VerticalAlignment="Center" />
+                            <ToggleSwitch Grid.Column="1"
+                                          OnContent=""
+                                          OffContent=""
+                                          IsChecked="{Binding ShowLaunchDecorations}"
+                                          VerticalAlignment="Center"
+                                          ToolTip.Tip="在启动页显示左下的版本轮播与右下角的唱片。" />
                         </Grid>
                     </StackPanel>
                 </StackPanel>

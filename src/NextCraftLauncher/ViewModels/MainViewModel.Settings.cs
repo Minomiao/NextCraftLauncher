@@ -51,6 +51,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
+    partial void OnShowLaunchDecorationsChanged(bool value)
+    {
+        _settings.ShowLaunchDecorations = value;
+        _settings.Save();
+        OnPropertyChanged(nameof(ShowLaunchPageDecorations));
+    }
+
+    partial void OnSelectedLaunchPageStyleIndexChanged(int value)
+    {
+        if (value is < 0 or > 1) return;
+
+        _settings.LaunchPageStyle = (LaunchPageStyle)value;
+        _settings.Save();
+        OnPropertyChanged(nameof(ShowLaunchPageDecorations));
+        OnPropertyChanged(nameof(IsSimpleLaunchStyleSelected));
+        OnPropertyChanged(nameof(IsRichLaunchStyleSelected));
+    }
+
+    [RelayCommand]
+    private void SelectSimpleLaunchStyle() => SelectedLaunchPageStyleIndex = 0;
+
+    [RelayCommand]
+    private void SelectRichLaunchStyle() => SelectedLaunchPageStyleIndex = 1;
+
     partial void OnSelectedThemeModeIndexChanged(int value)
     {
         if (value is < 0 or > 2) return;

@@ -59,6 +59,11 @@
             <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
         </Style>
 
+        <!-- 已禁用的 Mod：整条压暗 -->
+        <Style Selector="Grid.modRow.dim">
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+
         <!-- 属性行里的小动作：透明底 + 细描边胶囊，比灰底实心按钮轻 -->
         <Style Selector="Button.action">
             <Setter Property="Background" Value="Transparent" />
@@ -825,14 +830,26 @@
                                      Padding="0,0,14,0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:VersionContentItemViewModel">
-                                        <StackPanel Spacing="1" Margin="3,3">
-                                            <TextBlock Text="{Binding Name}"
-                                                       Classes="bodyStrong"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Detail}"
-                                                       Classes="caption"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
+                                        <Grid Classes="modRow"
+                                              Classes.dim="{Binding IsDisabled}"
+                                              ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8"
+                                              Margin="3,3">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding Name}"
+                                                           Classes="bodyStrong"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}"
+                                                           Classes="caption"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Classes="rowAction"
+                                                    Content="{Binding ToggleLabel}"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ToggleModCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>

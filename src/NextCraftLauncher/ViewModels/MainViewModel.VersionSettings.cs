@@ -151,11 +151,17 @@ public partial class MainViewModel
     private (List<VersionContentItemViewModel> Mods, List<VersionContentItemViewModel> Packs) ReadVersionContent(
         VersionItemViewModel version)
     {
-        var resolved = VersionResolver.Resolve(MinecraftDirectory, version.Id, _settings.DefaultIsolation);
-        var gameDirectory = resolved.Isolation.IsIsolated ? resolved.VersionDirectory : resolved.MinecraftDirectory;
+        var gameDirectory = ResolveGameDirectory(version);
 
         return (ReadMods(Path.Combine(gameDirectory, "mods")),
             ReadResourcePacks(Path.Combine(gameDirectory, "resourcepacks")));
+    }
+
+    /// <summary>该版本实际使用的游戏目录：隔离版本用版本目录，否则用 .minecraft。</summary>
+    private string ResolveGameDirectory(VersionItemViewModel version)
+    {
+        var resolved = VersionResolver.Resolve(MinecraftDirectory, version.Id, _settings.DefaultIsolation);
+        return resolved.Isolation.IsIsolated ? resolved.VersionDirectory : resolved.MinecraftDirectory;
     }
 
     private static List<VersionContentItemViewModel> ReadMods(string directory)
@@ -169,7 +175,18 @@ public partial class MainViewModel
                 foreach (var path in Directory.EnumerateFiles(directory))
                 {
                     if (!IsModFile(path)) continue;
-                    items.Add(VersionContentItemViewModel.ForMod(path));
+                    var disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                    items.Add(VersionContentItemViewModel.ForMod(path, disabled));
+                }
+            }
+
+            var disabledDirectory = DisabledModsDirectory(directory);
+            if (Directory.Exists(disabledDirectory))
+            {
+                foreach (var path in Directory.EnumerateFiles(disabledDirectory))
+                {
+                    if (!IsModFile(path)) continue;
+                    items.Add(VersionContentItemViewModel.ForMod(path, disabled: true));
                 }
             }
         }
@@ -178,9 +195,16 @@ public partial class MainViewModel
             LauncherLog.Warn($"读取 Mod 列表失败：{exception.Message}");
         }
 
-        items.Sort((left, right) => NaturalStringComparer.Instance.Compare(left.Name, right.Name));
+        items.Sort(CompareContent);
         return items;
     }
+
+    /// <summary>
+    /// 禁用中的 Mod 统一放在 <c>mods/ncl/disabled</c>。各加载器都只扫 mods 第一层，
+    /// 放进子目录即等于禁用，移回第一层即恢复。
+    /// </summary>
+    private static string DisabledModsDirectory(string modsDirectory)
+        => Path.Combine(modsDirectory, "ncl", "disabled");
 
     private static List<VersionContentItemViewModel> ReadResourcePacks(string directory)
     {
@@ -213,6 +237,91 @@ public partial class MainViewModel
     private static bool IsResourcePackFile(string name) =>
         name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>启用 / 禁用一项 Mod：在 mods 与 mods/ncl/disabled 之间移动文件。</summary>
+    [RelayCommand]
+    private async Task ToggleModAsync(VersionContentItemViewModel? item)
+    {
+        if (item is null || VersionSettingsVersion is not { } version) return;
+
+        var enable = item.IsDisabled;
+        string destination;
+
+        try
+        {
+            destination = await Task.Run(() => MoveMod(version, item.FilePath, enable), _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            LauncherLog.Warn($"{(enable ? "启用" : "禁用")} Mod 失败（{item.Name}）：{exception.Message}");
+            VersionModsCountText = "操作失败：文件可能正被游戏占用";
+            return;
+        }
+
+        // 只更新这一项：重建列表会重推进场动画，也会丢掉当前选中行。
+        item.ApplyMove(destination, disabled: !enable);
+        RepositionContent(item);
+    }
+
+    private string MoveMod(VersionItemViewModel version, string sourcePath, bool enable)
+    {
+        var modsDirectory = Path.Combine(ResolveGameDirectory(version), "mods");
+        var targetDirectory = enable ? modsDirectory : DisabledModsDirectory(modsDirectory);
+
+        Directory.CreateDirectory(targetDirectory);
+
+        var name = Path.GetFileName(sourcePath);
+        if (name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+            name = name[..^".disabled".Length];
+
+        var destination = UniquePath(Path.Combine(targetDirectory, name));
+        File.Move(sourcePath, destination);
+        return destination;
+    }
+
+    /// <summary>目标重名时依次加 (1)、(2)…，不覆盖已有文件。</summary>
+    private static string UniquePath(string path)
+    {
+        if (!File.Exists(path)) return path;
+
+        var directory = Path.GetDirectoryName(path) ?? string.Empty;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var extension = Path.GetExtension(path);
+
+        for (var index = 1; ; index++)
+        {
+            var candidate = Path.Combine(directory, $"{name} ({index}){extension}");
+            if (!File.Exists(candidate)) return candidate;
+        }
+    }
+
+    /// <summary>启用的在前，禁用的在后；同一段内按名字自然排序。</summary>
+    private static int CompareContent(VersionContentItemViewModel left, VersionContentItemViewModel right)
+    {
+        if (left.IsDisabled != right.IsDisabled) return left.IsDisabled ? 1 : -1;
+        return NaturalStringComparer.Instance.Compare(left.Name, right.Name);
+    }
+
+    /// <summary>状态变化后用 Move 换到新位置：禁用项落到末尾，启用项回到名字顺序。</summary>
+    private void RepositionContent(VersionContentItemViewModel item)
+    {
+        var from = VersionMods.IndexOf(item);
+        if (from < 0) return;
+
+        var target = 0;
+        for (var index = 0; index < VersionMods.Count; index++)
+        {
+            if (index == from) continue;
+            if (CompareContent(VersionMods[index], item) > 0) break;
+            target++;
+        }
+
+        if (target != from) VersionMods.Move(from, target);
+    }
 
     private int IndexOfIcon(string? icon)
     {

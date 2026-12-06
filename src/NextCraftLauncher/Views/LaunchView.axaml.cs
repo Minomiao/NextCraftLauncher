@@ -354,6 +354,9 @@ public partial class LaunchView : UserControl
     /// <summary>Mod 列表换数据后，已实现的行按顺序进场。</summary>
     private void OnVersionModsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        // 启用 / 禁用只是把一项换位，不重插进场动画。
+        if (e.Action == NotifyCollectionChangedAction.Move) return;
+
         if (_viewModel is
             {
                 IsLaunchPageSelected: true,

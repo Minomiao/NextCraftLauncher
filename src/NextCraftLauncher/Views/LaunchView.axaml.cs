@@ -13,7 +13,10 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NextCraftLauncher.Theme;
@@ -80,9 +83,62 @@ public partial class LaunchView : UserControl
     // private double _blockFadeStart;
     // private double _lastBlockFrameSeconds = -1;
 
+    /// <summary>右下角装饰唱片：圆形版贴图，放大时保持像素硬边。</summary>
+    private static Bitmap? LoadCornerDisc()
+    {
+        try
+        {
+            using var stream = AssetLoader.Open(
+                new Uri("avares://NextCraftLauncher/Assets/Icons/Discs/Circle/music_disc_13.png"));
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            memory.Position = 0;
+            return new Bitmap(memory);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>唱片绕自身圆心匀速旋转，一圈约 24 秒。</summary>
+    private void StartCornerDiscSpin()
+    {
+        var spin = new RotateTransform();
+        CornerDisc.RenderTransformOrigin = RelativePoint.Center;
+        CornerDisc.RenderTransform = spin;
+
+        var animation = new Animation
+        {
+            Duration = TimeSpan.FromSeconds(24),
+            IterationCount = IterationCount.Infinite,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0d),
+                    Setters = { new Setter(RotateTransform.AngleProperty, 0d) },
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1d),
+                    Setters = { new Setter(RotateTransform.AngleProperty, 360d) },
+                },
+            },
+        };
+
+        _ = animation.RunAsync(CornerDisc);
+    }
+
     public LaunchView()
     {
         InitializeComponent();
+
+        CornerDisc.Source = LoadCornerDisc();
+        CornerDisc.Loaded += (_, _) =>
+        {
+            if (!Motion.Reduced) StartCornerDiscSpin();
+        };
 
         AccountPill.RenderTransform = _pillOffset;
 

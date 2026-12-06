@@ -312,6 +312,34 @@
                     </Panel>
                 </Panel>
 
+                <!-- 右下角唱片装饰：只露部分，靠近窗口右/下边缘渐隐 -->
+                <Panel Width="320"
+                       Height="320"
+                       Margin="0,0,-128,-128"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Bottom"
+                       IsHitTestVisible="False"
+                       ZIndex="1">
+                    <Panel.OpacityMask>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,65%">
+                            <GradientStop Offset="0.6" Color="#FFFFFFFF" />
+                            <GradientStop Offset="1" Color="#00FFFFFF" />
+                        </LinearGradientBrush>
+                    </Panel.OpacityMask>
+
+                    <Panel>
+                        <Panel.OpacityMask>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="65%,0%">
+                                <GradientStop Offset="0.6" Color="#FFFFFFFF" />
+                                <GradientStop Offset="1" Color="#00FFFFFF" />
+                            </LinearGradientBrush>
+                        </Panel.OpacityMask>
+
+                        <Image x:Name="CornerDisc"
+                               RenderOptions.BitmapInterpolationMode="None" />
+                    </Panel>
+                </Panel>
+
                 <StackPanel Spacing="12"
                             MaxWidth="1000"
                             HorizontalAlignment="Stretch"

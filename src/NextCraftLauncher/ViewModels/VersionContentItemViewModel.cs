@@ -10,6 +10,7 @@ public sealed partial class VersionContentItemViewModel : ObservableObject
     [ObservableProperty] private string _name;
     [ObservableProperty] private string _detail;
     [ObservableProperty] private bool _isDisabled;
+    [ObservableProperty] private bool _isIncompatible;
     [ObservableProperty] private string _filePath;
 
     private VersionContentItemViewModel(string name, string detail, bool isDisabled, string filePath)

@@ -14,6 +14,7 @@ using NextCraftLauncher.Core.Java;
 using NextCraftLauncher.Core.Launch;
 using NextCraftLauncher.Core.Logging;
 using NextCraftLauncher.Core.Minecraft;
+using NextCraftLauncher.Core.Mods;
 using NextCraftLauncher.Core.Settings;
 using NextCraftLauncher.Core.Util;
 using NextCraftLauncher.Download;
@@ -153,7 +154,7 @@ public partial class MainViewModel
     {
         var gameDirectory = ResolveGameDirectory(version);
 
-        return (ReadMods(Path.Combine(gameDirectory, "mods")),
+        return (ReadMods(Path.Combine(gameDirectory, "mods"), version.Summary.Loader, version.Summary.ClientVersion),
             ReadResourcePacks(Path.Combine(gameDirectory, "resourcepacks")));
     }
 
@@ -164,35 +165,50 @@ public partial class MainViewModel
         return resolved.Isolation.IsIsolated ? resolved.VersionDirectory : resolved.MinecraftDirectory;
     }
 
-    private static List<VersionContentItemViewModel> ReadMods(string directory)
+    private static List<VersionContentItemViewModel> ReadMods(
+        string directory, string? loader, string? minecraftVersion)
     {
-        var items = new List<VersionContentItemViewModel>();
+        var entries = new List<(string Path, bool Disabled)>();
+
+        void Collect(string path, bool disabled)
+        {
+            if (IsModFile(path)) entries.Add((path, disabled));
+        }
 
         try
         {
             if (Directory.Exists(directory))
             {
                 foreach (var path in Directory.EnumerateFiles(directory))
-                {
-                    if (!IsModFile(path)) continue;
-                    var disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
-                    items.Add(VersionContentItemViewModel.ForMod(path, disabled));
-                }
+                    Collect(path, path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase));
             }
 
             var disabledDirectory = DisabledModsDirectory(directory);
             if (Directory.Exists(disabledDirectory))
             {
                 foreach (var path in Directory.EnumerateFiles(disabledDirectory))
-                {
-                    if (!IsModFile(path)) continue;
-                    items.Add(VersionContentItemViewModel.ForMod(path, disabled: true));
-                }
+                    Collect(path, disabled: true);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             LauncherLog.Warn($"读取 Mod 列表失败：{exception.Message}");
+        }
+
+        // Sinytra Connector 让 Fabric / Quilt Mod 能跑在 Forge / NeoForge 上。
+        // 它的外层 jar 没有可识别的 mods.toml（元数据在 jarjar 里），按文件名识别。
+        var connectorPresent = entries.Any(static entry =>
+            !entry.Disabled &&
+            Path.GetFileName(entry.Path).Contains("connector", StringComparison.OrdinalIgnoreCase));
+
+        var items = new List<VersionContentItemViewModel>(entries.Count);
+        foreach (var (path, disabled) in entries)
+        {
+            var item = VersionContentItemViewModel.ForMod(path, disabled);
+            var metadata = ModMetadataReader.Read(path);
+            item.IsIncompatible = !ModCompatibility.IsCompatible(
+                metadata, loader, minecraftVersion, connectorPresent);
+            items.Add(item);
         }
 
         items.Sort(CompareContent);

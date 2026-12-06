@@ -130,7 +130,9 @@ public static class VersionResolver
                 versionId,
                 merged.Type,
                 // 可安装 Mod 的版本：带父版本的旧式加载器，或名称/主类能识别为加载器的合并版本。
-                VersionScanner.DetectLoader(versionId, merged.MainClass, merged.InheritsFrom) is not null,
+                VersionScanner.DetectLoader(
+                    versionId, merged.MainClass, merged.InheritsFrom,
+                    merged.Libraries?.Select(static library => library.Name)) is not null,
                 defaultIsolation),
             Libraries = libraries,
             NativeLibraries = nativeLibraries,

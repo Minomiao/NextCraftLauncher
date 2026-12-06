@@ -41,7 +41,8 @@ public static class VersionScanner
             try
             {
                 var info = VersionInfo.Load(jsonPath);
-                var loader = DetectLoader(id, info.MainClass, info.InheritsFrom);
+                var loader = DetectLoader(
+                    id, info.MainClass, info.InheritsFrom, info.Libraries?.Select(static library => library.Name));
                 result.Add(new VersionSummary(
                     id,
                     info.Type ?? "custom",
@@ -80,15 +81,7 @@ public static class VersionScanner
     {
         if (!string.IsNullOrWhiteSpace(info.ClientVersion)) return info.ClientVersion.Trim();
 
-        // 原版版本：版本号就是它自己。
-        if (loader is null) return id;
-
-        if (!string.IsNullOrWhiteSpace(info.InheritsFrom) &&
-            !string.Equals(info.InheritsFrom, id, StringComparison.OrdinalIgnoreCase))
-        {
-            return info.InheritsFrom.Trim();
-        }
-
+        // PCL2 / 启动器缓存的原版名。自定义版本名（如 ALEX）只能靠它。
         var cached = IniFile.Read(Path.Combine(versionDirectory, "NCL", "Setup.ini"))
                          .GetString("VersionVanillaName")
                      ?? IniFile.Read(Path.Combine(versionDirectory, "PCL", "Setup.ini"))
@@ -99,7 +92,23 @@ public static class VersionScanner
             return cached.Trim();
         }
 
-        return ExtractVanillaVersionFromId(id);
+        if (!string.IsNullOrWhiteSpace(info.InheritsFrom) &&
+            !string.Equals(info.InheritsFrom, id, StringComparison.OrdinalIgnoreCase))
+        {
+            return info.InheritsFrom.Trim();
+        }
+
+        var extracted = ExtractVanillaVersionFromId(id);
+        if (extracted is not null) return extracted;
+
+        // 原版版本：版本号就是它自己。自定义名字不能当版本号。
+        return loader is null && LooksLikeVanillaVersion(id) ? id.Trim() : null;
+    }
+
+    private static bool LooksLikeVanillaVersion(string id)
+    {
+        var text = id.Trim();
+        return text.Length > 0 && char.IsDigit(text[0]) && (text.Contains('.') || text.Contains('w'));
     }
 
     private static string? ExtractVanillaVersionFromId(string id)
@@ -148,7 +157,8 @@ public static class VersionScanner
         return 8;
     }
 
-    internal static string? DetectLoader(string id, string? mainClass, string? inheritsFrom)
+    internal static string? DetectLoader(
+        string id, string? mainClass, string? inheritsFrom, IEnumerable<string?>? libraryNames = null)
     {
         // 加载器版本不再带 inheritsFrom（安装时已合并成自包含的 JSON），
         // 所以先按名称识别，再退回主类。
@@ -159,9 +169,22 @@ public static class VersionScanner
         if (lower.Contains("optifine")) return "OptiFine";
         if (lower.Contains("forge")) return "Forge";
 
+        // Forge 1.20.1+ 与 NeoForge 共用 bootstraplauncher，单看主类分不开，
+        // 先看依赖里的 Maven 组名。
+        if (libraryNames is not null)
+        {
+            var names = libraryNames.Where(static name => !string.IsNullOrEmpty(name)).ToList();
+
+            if (names.Any(static name => name!.Contains("net.neoforged", StringComparison.OrdinalIgnoreCase)))
+                return "NeoForge";
+
+            if (names.Any(static name => name!.Contains("net.minecraftforge", StringComparison.OrdinalIgnoreCase)))
+                return "Forge";
+        }
+
         if (mainClass?.Contains("fabricmc", StringComparison.OrdinalIgnoreCase) == true) return "Fabric";
         if (mainClass?.Contains("quiltmc", StringComparison.OrdinalIgnoreCase) == true) return "Quilt";
-        if (mainClass?.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase) == true) return "NeoForge";
+        if (mainClass?.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase) == true) return "Forge";
 
         return inheritsFrom is null ? null : "Modded";
     }

@@ -59,6 +59,14 @@
             <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
         </Style>
 
+        <!-- 不兼容的 Mod：整条右移一点，并在前面加红点 -->
+        <Style Selector="Grid.modRow">
+            <Setter Property="Margin" Value="3,3" />
+        </Style>
+        <Style Selector="Grid.modRow.incompatible">
+            <Setter Property="Margin" Value="9,3,3,3" />
+        </Style>
+
         <!-- 已禁用的 Mod：整条压暗 -->
         <Style Selector="Grid.modRow.dim">
             <Setter Property="Opacity" Value="0.45" />
@@ -832,10 +840,15 @@
                                     <DataTemplate x:DataType="vm:VersionContentItemViewModel">
                                         <Grid Classes="modRow"
                                               Classes.dim="{Binding IsDisabled}"
-                                              ColumnDefinitions="*,Auto"
-                                              ColumnSpacing="8"
-                                              Margin="3,3">
-                                            <StackPanel Spacing="1">
+                                              Classes.incompatible="{Binding IsIncompatible}"
+                                              ColumnDefinitions="Auto,*,Auto">
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Margin="0,0,8,0"
+                                                     VerticalAlignment="Center"
+                                                     Fill="{DynamicResource ErrorFillBrush}"
+                                                     IsVisible="{Binding IsIncompatible}" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
                                                 <TextBlock Text="{Binding Name}"
                                                            Classes="bodyStrong"
                                                            TextTrimming="CharacterEllipsis" />
@@ -843,9 +856,10 @@
                                                            Classes="caption"
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                            <Button Grid.Column="1"
+                                            <Button Grid.Column="2"
                                                     Classes="rowAction"
                                                     Content="{Binding ToggleLabel}"
+                                                    Margin="8,0,0,0"
                                                     VerticalAlignment="Center"
                                                     Command="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ToggleModCommand}"
                                                     CommandParameter="{Binding}" />

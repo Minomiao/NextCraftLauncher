@@ -898,8 +898,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var name = VersionNaming.Normalize(VersionName);
             if (name.Length == 0) return false;
 
+            // 安装加载器时，目标目录里先写入的是原版文件（Loader 为 null），
+            // 不能把它当成“已经安装过”而把按钮变灰。只对自动生成的加载器版本名
+            // 放行，避免覆写用户自定义的同名版本。
+            var expectedLoader = _selectedLoaderKey is null
+                ? null
+                : GetLoaderDisplayName(_selectedLoaderKey);
+            var defaultName = SelectedRemoteVersion is null
+                ? null
+                : VersionNaming.Normalize(VersionNaming.BuildDefault(
+                    SelectedRemoteVersion.Id, _selectedLoaderKey, _selectedLoaderVersion));
+
             return Versions.Any(version =>
-                string.Equals(version.Id, name, StringComparison.OrdinalIgnoreCase));
+            {
+                if (!string.Equals(version.Id, name, StringComparison.OrdinalIgnoreCase)) return false;
+                if (expectedLoader is null) return true;
+
+                if (string.Equals(version.Summary.Loader, expectedLoader, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                return !string.Equals(name, defaultName, StringComparison.OrdinalIgnoreCase);
+            });
         }
     }
 

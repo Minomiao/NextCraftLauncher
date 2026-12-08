@@ -356,6 +356,32 @@ public static class LoaderInstaller
 
         LauncherLog.Info($"{displayName} 安装器：{installerPath}，Java：{options.JavaPath}");
 
+        // 1.12.2 及更早的 Forge 安装器不支持 --installClient，命令行会直接报
+        // "installClient is not a recognized option"。这种安装器把完整版本配置放在
+        // install_profile.json 的 versionInfo 里，可以直接解压 universal jar 并下载库。
+        if (TryReadLegacyProfile(installerPath, out var legacyProfile))
+        {
+            await InstallLegacyProfileAsync(
+                minecraftDirectory,
+                minecraftVersion,
+                loader,
+                displayName,
+                installerPath,
+                legacyProfile!,
+                vanillaBytes,
+                versionId,
+                versionDirectory,
+                versionJsonPath,
+                client,
+                options,
+                cancellationToken);
+
+            options.Progress?.Report(new LoaderInstallProgress(
+                $"{displayName} 安装完成", 100, MinecraftDownloadStage.Finalizing));
+
+            return new LoaderInstallResult(versionId, versionDirectory);
+        }
+
         if (string.IsNullOrWhiteSpace(options.JavaPath))
             throw new InvalidOperationException($"运行 {displayName} 安装器需要 Java，但没有找到可用的 Java。");
 
@@ -465,7 +491,7 @@ public static class LoaderInstaller
     /// 按安装器内置的 <c>install_profile.json</c> 预先下载它需要的库。
     /// 安装器发现文件已存在且校验通过时就不会再联网，因此能绕开它自己请求官方 maven 的问题。
     /// </summary>
-    private static async Task PrepareInstallerLibrariesAsync(
+    private static Task PrepareInstallerLibrariesAsync(
         DownloadClient client,
         string minecraftDirectory,
         string installerPath,
@@ -476,6 +502,37 @@ public static class LoaderInstaller
         CancellationToken cancellationToken)
     {
         var libraries = ReadInstallerLibraries(installerPath);
+        return DownloadLibrariesAsync(
+            client,
+            minecraftDirectory,
+            libraries,
+            defaultMavenBase,
+            mirror,
+            progress,
+            progressStart: 30,
+            progressSpan: 25,
+            progressText: $"正在准备 {displayName} 安装器依赖",
+            tolerateFailures: true,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 把一组 Maven 库下载到 <c>libraries/</c>。旧版 Forge 没有可用的命令行安装器时，
+    /// 直接按安装器内置的 <c>versionInfo.libraries</c> 补齐文件。
+    /// </summary>
+    private static async Task DownloadLibrariesAsync(
+        DownloadClient client,
+        string minecraftDirectory,
+        IReadOnlyList<InstallerLibrary> libraries,
+        string defaultMavenBase,
+        DownloadMirror mirror,
+        IProgress<LoaderInstallProgress>? progress,
+        double progressStart,
+        double progressSpan,
+        string progressText,
+        bool tolerateFailures,
+        CancellationToken cancellationToken)
+    {
         if (libraries.Count == 0) return;
 
         // 安装器依赖只有几 MB 但文件数不少，串行下载时每个文件都要等一次完整往返。
@@ -484,10 +541,10 @@ public static class LoaderInstaller
         var downloaded = 0;
         var transferredBytes = 0L;
         var completed = 0;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Stopwatch.StartNew();
         using var gate = new SemaphoreSlim(Math.Min(16, total));
 
-        var tasks = libraries.Select(async (library, index) =>
+        var tasks = libraries.Select(async (library, _) =>
         {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -530,8 +587,8 @@ public static class LoaderInstaller
 
                     var done = Volatile.Read(ref completed);
                     progress?.Report(new LoaderInstallProgress(
-                        $"正在准备 {displayName} 安装器依赖 {Math.Min(done + 1, total)}/{total}…",
-                        30 + done / (double)total * 25,
+                        $"{progressText} {Math.Min(done + 1, total)}/{total}…",
+                        progressStart + done / (double)total * progressSpan,
                         MinecraftDownloadStage.Preparing)
                     {
                         BytesDownloaded = Interlocked.Read(ref transferredBytes),
@@ -559,21 +616,27 @@ public static class LoaderInstaller
                 }
                 catch (Exception exception)
                 {
+                    if (!tolerateFailures)
+                    {
+                        throw new InvalidOperationException(
+                            $"{progressText}失败（{library.Name}）：{exception.Message}", exception);
+                    }
+
                     // 单个库失败不阻断安装，安装器自己还会再试一次。
                     LauncherLog.Warn($"安装器依赖 {path} 下载失败：{exception.Message}");
                 }
-
+            }
+            finally
+            {
                 var finished = Interlocked.Increment(ref completed);
                 progress?.Report(new LoaderInstallProgress(
-                    $"正在准备 {displayName} 安装器依赖 {finished}/{total}…",
-                    30 + finished / (double)total * 25,
+                    $"{progressText} {finished}/{total}…",
+                    progressStart + finished / (double)total * progressSpan,
                     MinecraftDownloadStage.Preparing)
                 {
                     BytesDownloaded = Interlocked.Read(ref transferredBytes),
                 });
-            }
-            finally
-            {
+
                 gate.Release();
             }
         });
@@ -581,7 +644,158 @@ public static class LoaderInstaller
         await Task.WhenAll(tasks);
 
         if (downloaded > 0)
-            LauncherLog.Info($"安装器依赖：已准备 {downloaded} 个文件，用时 {clock.ElapsedMilliseconds} ms");
+            LauncherLog.Info($"{progressText}：已准备 {downloaded} 个文件，用时 {clock.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>
+    /// 旧版 Forge 安装器（没有 <c>--installClient</c> 参数）的手动安装：
+    /// 解压 universal jar，按 <c>versionInfo.libraries</c> 下载库，再合并版本配置。
+    /// </summary>
+    private static async Task InstallLegacyProfileAsync(
+        string minecraftDirectory,
+        string minecraftVersion,
+        string loader,
+        string displayName,
+        string installerPath,
+        LegacyInstallProfile profile,
+        byte[] vanillaBytes,
+        string versionId,
+        string versionDirectory,
+        string versionJsonPath,
+        DownloadClient client,
+        LoaderInstallOptions options,
+        CancellationToken cancellationToken)
+    {
+        var libraryRelative = DeriveMavenPath(profile.MavenCoordinate)
+            ?? throw new InvalidDataException($"无法解析安装配置里的库坐标：{profile.MavenCoordinate}");
+
+        options.Progress?.Report(new LoaderInstallProgress(
+            $"正在解压 {displayName} 版本文件…", 35, MinecraftDownloadStage.Files));
+
+        var libraryPath = Path.Combine(
+            minecraftDirectory, "libraries", libraryRelative.Replace('/', Path.DirectorySeparatorChar));
+        var libraryDirectory = Path.GetDirectoryName(libraryPath);
+        if (!string.IsNullOrEmpty(libraryDirectory)) Directory.CreateDirectory(libraryDirectory);
+
+        using (var archive = ZipFile.OpenRead(installerPath))
+        {
+            var entry = archive.GetEntry(profile.UniversalEntry)
+                ?? throw new InvalidDataException($"安装器里缺少 {profile.UniversalEntry}。");
+            entry.ExtractToFile(libraryPath, overwrite: true);
+        }
+
+        var info = JsonSerializer.Deserialize<LegacyVersionInfo>(profile.VersionInfo, JsonOptions)
+                   ?? throw new InvalidDataException("安装器版本配置格式不正确。");
+
+        // universal jar 已经按上面的坐标解压好，不要再从 maven 下载同名文件
+        // （旧版 Forge 的 maven 路径带 -universal 后缀，直接按坐标拼接会 404）。
+        var extractedKey = MavenKey(profile.MavenCoordinate);
+        var libraries = (info.Libraries ?? new List<InstallerLibrary>())
+            .Where(library =>
+                library.Clientreq != false &&
+                !string.IsNullOrWhiteSpace(library.Name) &&
+                !string.Equals(MavenKey(library.Name), extractedKey, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        await DownloadLibrariesAsync(
+            client,
+            minecraftDirectory,
+            libraries,
+            "https://libraries.minecraft.net/",
+            options.Mirror,
+            options.Progress,
+            progressStart: 40,
+            progressSpan: 50,
+            progressText: $"正在下载 {displayName} 库",
+            tolerateFailures: false,
+            cancellationToken);
+
+        options.Progress?.Report(new LoaderInstallProgress(
+            "正在写入版本配置…", 95, MinecraftDownloadStage.Finalizing));
+
+        var mergedBytes = BuildMergedVersionJson(vanillaBytes, profile.VersionInfo, versionId, minecraftVersion);
+        Directory.CreateDirectory(versionDirectory);
+        await File.WriteAllBytesAsync(versionJsonPath, mergedBytes, cancellationToken);
+    }
+
+    private static bool TryReadLegacyProfile(string installerPath, out LegacyInstallProfile? profile)
+    {
+        profile = null;
+
+        try
+        {
+            using var archive = ZipFile.OpenRead(installerPath);
+            var entry = archive.GetEntry("install_profile.json");
+            if (entry is null) return false;
+
+            using var stream = entry.Open();
+            using var document = JsonDocument.Parse(stream);
+            var root = document.RootElement;
+
+            if (!root.TryGetProperty("install", out var install) ||
+                install.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("versionInfo", out var versionInfo) ||
+                versionInfo.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            if (!install.TryGetProperty("filePath", out var filePath) ||
+                filePath.ValueKind != JsonValueKind.String ||
+                !install.TryGetProperty("path", out var path) ||
+                path.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            var universalEntry = filePath.GetString();
+            var mavenCoordinate = path.GetString();
+            if (string.IsNullOrWhiteSpace(universalEntry) ||
+                string.IsNullOrWhiteSpace(mavenCoordinate) ||
+                archive.GetEntry(universalEntry) is null)
+            {
+                return false;
+            }
+
+            profile = new LegacyInstallProfile
+            {
+                UniversalEntry = universalEntry,
+                MavenCoordinate = mavenCoordinate,
+                VersionInfo = System.Text.Encoding.UTF8.GetBytes(versionInfo.GetRawText()),
+            };
+
+            return true;
+        }
+        catch (Exception exception) when (exception is
+            IOException or
+            InvalidDataException or
+            JsonException or
+            UnauthorizedAccessException or
+            NotSupportedException or
+            ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private sealed class LegacyInstallProfile
+    {
+        public required string UniversalEntry { get; init; }
+        public required string MavenCoordinate { get; init; }
+        public required byte[] VersionInfo { get; init; }
+    }
+
+    private sealed class LegacyVersionInfo
+    {
+        public List<InstallerLibrary>? Libraries { get; set; }
+    }
+
+    private static string MavenKey(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return string.Empty;
+
+        var parts = name.Split(':');
+        return parts.Length >= 3 ? $"{parts[0]}:{parts[1]}:{parts[2]}" : name;
     }
 
     /// <summary>同步转发进度的包装类，真正的线程切换由调用方的 Progress&lt;T&gt; 负责。</summary>

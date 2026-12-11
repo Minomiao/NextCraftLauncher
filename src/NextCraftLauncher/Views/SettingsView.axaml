@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:NextCraftLauncher.ViewModels"
+             xmlns:controls="using:NextCraftLauncher.Controls"
              xmlns:java="using:NextCraftLauncher.Core.Java"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -112,9 +113,10 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="176,1,*" ColumnSpacing="16" Margin="16,10,16,16">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,10,16,16">
 
         <!-- 左侧边栏 -->
+        <controls:SideBar>
         <StackPanel x:Name="SettingsSideBar"
                     Spacing="2"
                     VerticalAlignment="Top"
@@ -136,9 +138,10 @@
                     Content="实验性功能"
                     Command="{Binding ShowSettingsExperimentalCommand}" />
         </StackPanel>
+        </controls:SideBar>
 
 
-        <Grid Grid.Column="2">
+        <Grid Grid.Column="1">
 
             <!-- 启动设置 -->
             <ScrollViewer IsVisible="{Binding IsSettingsLaunchSelected}"

@@ -219,6 +219,24 @@
             <Setter Property="Background" Value="{DynamicResource SoftButtonPressedBrush}" />
         </Style>
 
+        <!--
+            统一侧边栏：总宽 194 = 内容 176 + 左内缩 18。
+            Border 不裁切子元素，列表从 -18 滑入时不会被截断。
+        -->
+        <Style Selector="controls|SideBar">
+            <Setter Property="Width" Value="194" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Padding="18,0,0,0" ClipToBounds="False">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
         <!-- 次按钮：沿用主题自带的灰底，无边框 -->
         <Style Selector="Button.soft">
             <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />

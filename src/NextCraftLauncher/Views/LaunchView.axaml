@@ -11,9 +11,6 @@
 
     <UserControl.Styles>
         <!-- 列表容器保持全宽，靠 item 边距手动内缩；这样进入动画有足够空间，不会被列表视口裁切 -->
-        <Style Selector="ListBox.enterLeft18 ListBoxItem">
-            <Setter Property="Margin" Value="18,0,0,0" />
-        </Style>
         <Style Selector="ListBox.enterRight30 ListBoxItem">
             <Setter Property="Margin" Value="0,0,30,0" />
         </Style>
@@ -483,9 +480,10 @@
                       IsVisible="{Binding !IsVersionDetailOpen}">
 
                     <!-- 左侧：游戏文件夹；“本地版本”在右侧铺开 -->
-                    <Grid ColumnDefinitions="200,1,*" ColumnSpacing="16" Margin="0,10,0,16">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,10,0,16">
+                        <controls:SideBar>
                         <Grid RowDefinitions="Auto,*" RowSpacing="6">
-                            <Grid ColumnDefinitions="*,Auto" Margin="16,0,0,0">
+                            <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Text="游戏文件夹"
                                            Classes="caption"
                                            Margin="4,0,0,0"
@@ -504,7 +502,6 @@
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="2" Margin="0,0,10,0">
                                     <ListBox x:Name="GameFoldersList"
-                                             Classes="enterLeft18"
                                              ItemsSource="{Binding GameFolders}"
                                              SelectedItem="{Binding SelectedGameFolder}"
                                              Background="Transparent"
@@ -525,7 +522,7 @@
                                     </ListBox>
 
                                     <!-- 文件夹列表末尾：添加 / 导入 -->
-                                    <StackPanel Spacing="1" Margin="16,0,0,0">
+                                    <StackPanel Spacing="1">
                                         <Button Classes="folderAction"
                                                 ToolTip.Tip="添加或导入游戏文件夹"
                                                 IsEnabled="{Binding !IsBusy}"
@@ -598,10 +595,11 @@
                                 </StackPanel>
                             </ScrollViewer>
                         </Grid>
+                        </controls:SideBar>
 
 
                         <!-- 本地版本列表 -->
-                        <Grid Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="8" Margin="16,0,0,0">
+                        <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="8">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                                 <TextBlock Text="本地版本" Classes="subsection" />
                                 <TextBlock Grid.Column="1"
@@ -659,13 +657,14 @@
 
                 <!-- 版本设置：左侧分栏，具体内容暂未实现；版本名显示在标题栏 -->
                 <Grid IsVisible="{Binding IsVersionDetailOpen}"
-                      ColumnDefinitions="200,1,*"
+                      ColumnDefinitions="Auto,*"
                       ColumnSpacing="16"
                       Margin="0,10,0,16">
+                    <controls:SideBar>
                     <StackPanel x:Name="VersionSettingsSideBar"
                                 Spacing="2"
                                 VerticalAlignment="Top"
-                                Margin="18,2,0,0">
+                                Margin="0,2,0,0">
                         <Button Classes="side"
                                 Classes.selected="{Binding IsVersionSettingsSelected}"
                                 Content="设置"
@@ -683,13 +682,13 @@
                                 Content="导出"
                                 Command="{Binding ShowVersionExportCommand}" />
                     </StackPanel>
+                    </controls:SideBar>
 
                     <!-- 设置：左侧选择「设置」时显示 -->
-                    <ScrollViewer Grid.Column="2"
+                    <ScrollViewer Grid.Column="1"
                                   IsVisible="{Binding IsVersionSettingsSelected}"
                                   VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  Margin="16,0,0,0">
+                                  HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="VersionSettingsContent"
                                     HorizontalAlignment="Stretch"
                                     Spacing="28"
@@ -829,11 +828,10 @@
                     </ScrollViewer>
 
                     <!-- Mod：该版本 mods 目录里的内容 -->
-                    <Grid Grid.Column="2"
+                    <Grid Grid.Column="1"
                           IsVisible="{Binding IsVersionModsSelected}"
                           RowDefinitions="Auto,*"
-                          RowSpacing="8"
-                          Margin="16,0,0,0">
+                          RowSpacing="8">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                             <TextBlock Text="Mod" Classes="subsection" />
                             <TextBlock Grid.Column="1"
@@ -890,11 +888,10 @@
                     </Grid>
 
                     <!-- 材质：该版本 resourcepacks 目录里的内容 -->
-                    <Grid Grid.Column="2"
+                    <Grid Grid.Column="1"
                           IsVisible="{Binding IsVersionResourcePacksSelected}"
                           RowDefinitions="Auto,*"
-                          RowSpacing="8"
-                          Margin="16,0,0,0">
+                          RowSpacing="8">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                             <TextBlock Text="材质包" Classes="subsection" />
                             <TextBlock Grid.Column="1"
@@ -933,11 +930,10 @@
                     </Grid>
 
                     <!-- 导出：左侧选择「导出」时显示 -->
-                    <ScrollViewer Grid.Column="2"
+                    <ScrollViewer Grid.Column="1"
                                   IsVisible="{Binding IsVersionExportSelected}"
                                   VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  Margin="16,0,0,0">
+                                  HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="VersionExportContent"
                                     HorizontalAlignment="Stretch"
                                     Spacing="28"

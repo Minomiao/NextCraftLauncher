@@ -118,9 +118,8 @@
               IsVisible="{Binding !IsDownloadRunningSelected}">
 
             <!-- 左侧边栏：进入次级页面后只保留底部的任务区，上方入口收起 -->
-            <Grid Width="176"
-                  Margin="18,0,16,0"
-                  RowDefinitions="*,Auto">
+            <controls:SideBar Margin="0,0,16,0">
+            <Grid RowDefinitions="*,Auto">
                 <StackPanel x:Name="SectionSideBar"
                             Spacing="2"
                             VerticalAlignment="Top"
@@ -222,6 +221,7 @@
                             Command="{Binding ShowDownloadRunningCommand}" />
                 </StackPanel>
             </Grid>
+            </controls:SideBar>
 
 
             <Grid Grid.Column="1" RowDefinitions="Auto,*">

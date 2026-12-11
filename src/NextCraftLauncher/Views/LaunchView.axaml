@@ -453,7 +453,7 @@
                        IsVisible="{Binding ShowAccountSwitch}"
                        VerticalAlignment="Top"
                        HorizontalAlignment="Center"
-                       Margin="0,6,0,0">
+                       Margin="0,16,0,0">
                     <!-- 唯一的高亮：位置与宽度由代码驱动 -->
                     <Border x:Name="AccountPill"
                             CornerRadius="6"

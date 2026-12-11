@@ -10,6 +10,14 @@
              x:DataType="vm:MainViewModel">
 
     <UserControl.Styles>
+        <!-- 列表容器保持全宽，靠 item 边距手动内缩；这样进入动画有足够空间，不会被列表视口裁切 -->
+        <Style Selector="ListBox.enterLeft18 ListBoxItem">
+            <Setter Property="Margin" Value="18,0,0,0" />
+        </Style>
+        <Style Selector="ListBox.enterRight30 ListBoxItem">
+            <Setter Property="Margin" Value="0,0,30,0" />
+        </Style>
+
         <!-- 版本列表里每行的小按钮 -->
         <!-- 默认完全隐藏（含文字）：整行悬浮或选中时才淡入 -->
         <Style Selector="Button.rowAction">
@@ -257,7 +265,7 @@
                 <!-- 左下角同步轮播：显示各版本方块的正面 2D，靠近窗口边缘渐隐 -->
                 <Panel Width="320"
                        Height="320"
-                       Margin="-16,0,0,-16"
+                       Margin="0"
                        HorizontalAlignment="Left"
                        VerticalAlignment="Bottom"
                        IsVisible="{Binding ShowLaunchPageDecorations}"
@@ -305,7 +313,7 @@
                 <Panel x:Name="CornerDiscDecoration"
                        Width="320"
                        Height="320"
-                       Margin="0,0,-128,-128"
+                       Margin="0,0,-112,-112"
                        HorizontalAlignment="Right"
                        VerticalAlignment="Bottom"
                        IsHitTestVisible="False"
@@ -475,9 +483,9 @@
                       IsVisible="{Binding !IsVersionDetailOpen}">
 
                     <!-- 左侧：游戏文件夹；“本地版本”在右侧铺开 -->
-                    <Grid ColumnDefinitions="200,1,*" ColumnSpacing="16">
+                    <Grid ColumnDefinitions="200,1,*" ColumnSpacing="16" Margin="0,10,0,16">
                         <Grid RowDefinitions="Auto,*" RowSpacing="6">
-                            <Grid ColumnDefinitions="*,Auto">
+                            <Grid ColumnDefinitions="*,Auto" Margin="16,0,0,0">
                                 <TextBlock Text="游戏文件夹"
                                            Classes="caption"
                                            Margin="4,0,0,0"
@@ -496,6 +504,7 @@
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="2" Margin="0,0,10,0">
                                     <ListBox x:Name="GameFoldersList"
+                                             Classes="enterLeft18"
                                              ItemsSource="{Binding GameFolders}"
                                              SelectedItem="{Binding SelectedGameFolder}"
                                              Background="Transparent"
@@ -516,7 +525,7 @@
                                     </ListBox>
 
                                     <!-- 文件夹列表末尾：添加 / 导入 -->
-                                    <StackPanel Spacing="1">
+                                    <StackPanel Spacing="1" Margin="16,0,0,0">
                                         <Button Classes="folderAction"
                                                 ToolTip.Tip="添加或导入游戏文件夹"
                                                 IsEnabled="{Binding !IsBusy}"
@@ -592,8 +601,8 @@
 
 
                         <!-- 本地版本列表 -->
-                        <Grid Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="8">
-                            <Grid ColumnDefinitions="*,Auto">
+                        <Grid Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="8" Margin="16,0,0,0">
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                                 <TextBlock Text="本地版本" Classes="subsection" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding VersionsCountText}"
@@ -601,11 +610,12 @@
                                            VerticalAlignment="Center" />
                             </Grid>
                             <ListBox x:Name="LocalVersionsList"
+                                     Classes="enterRight30"
                                      Grid.Row="1"
                                      ItemsSource="{Binding Versions}"
                                      SelectedItem="{Binding SelectedVersion}"
                                      Background="Transparent"
-                                     Padding="0,0,14,0"
+                                     Padding="0"
                                      PointerReleased="OnVersionSelectedByPointer">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:VersionItemViewModel">
@@ -650,11 +660,12 @@
                 <!-- 版本设置：左侧分栏，具体内容暂未实现；版本名显示在标题栏 -->
                 <Grid IsVisible="{Binding IsVersionDetailOpen}"
                       ColumnDefinitions="200,1,*"
-                      ColumnSpacing="16">
+                      ColumnSpacing="16"
+                      Margin="0,10,0,16">
                     <StackPanel x:Name="VersionSettingsSideBar"
                                 Spacing="2"
                                 VerticalAlignment="Top"
-                                Margin="0,2,0,0">
+                                Margin="18,2,0,0">
                         <Button Classes="side"
                                 Classes.selected="{Binding IsVersionSettingsSelected}"
                                 Content="设置"
@@ -678,11 +689,11 @@
                                   IsVisible="{Binding IsVersionSettingsSelected}"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
-                                  Padding="0,0,12,0">
+                                  Margin="16,0,0,0">
                         <StackPanel x:Name="VersionSettingsContent"
                                     HorizontalAlignment="Stretch"
                                     Spacing="28"
-                                    Margin="0,12,0,0">
+                                    Margin="0,12,20,0">
 
                             <Grid ColumnDefinitions="88,*"
                                   ColumnSpacing="16"
@@ -821,8 +832,9 @@
                     <Grid Grid.Column="2"
                           IsVisible="{Binding IsVersionModsSelected}"
                           RowDefinitions="Auto,*"
-                          RowSpacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
+                          RowSpacing="8"
+                          Margin="16,0,0,0">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                             <TextBlock Text="Mod" Classes="subsection" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding VersionModsCountText}"
@@ -832,10 +844,11 @@
 
                         <Grid Grid.Row="1">
                             <ListBox x:Name="VersionModsList"
+                                     Classes="enterRight30"
                                      ItemsSource="{Binding VersionMods}"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Padding="0,0,14,0">
+                                     Padding="0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:VersionContentItemViewModel">
                                         <Grid Classes="modRow"
@@ -880,8 +893,9 @@
                     <Grid Grid.Column="2"
                           IsVisible="{Binding IsVersionResourcePacksSelected}"
                           RowDefinitions="Auto,*"
-                          RowSpacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
+                          RowSpacing="8"
+                          Margin="16,0,0,0">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
                             <TextBlock Text="材质包" Classes="subsection" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding VersionResourcePacksCountText}"
@@ -891,10 +905,11 @@
 
                         <Grid Grid.Row="1">
                             <ListBox x:Name="VersionResourcePacksList"
+                                     Classes="enterRight30"
                                      ItemsSource="{Binding VersionResourcePacks}"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Padding="0,0,14,0">
+                                     Padding="0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:VersionContentItemViewModel">
                                         <StackPanel Spacing="1" Margin="3,3">
@@ -922,11 +937,11 @@
                                   IsVisible="{Binding IsVersionExportSelected}"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
-                                  Padding="0,0,12,0">
+                                  Margin="16,0,0,0">
                         <StackPanel x:Name="VersionExportContent"
                                     HorizontalAlignment="Stretch"
                                     Spacing="28"
-                                    Margin="0,12,0,0">
+                                    Margin="0,12,20,0">
 
                             <Grid ColumnDefinitions="88,*" ColumnSpacing="16">
                                 <TextBlock Text="启动脚本" Classes="fieldLabel" />

@@ -112,7 +112,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="176,1,*" ColumnSpacing="16">
+    <Grid ColumnDefinitions="176,1,*" ColumnSpacing="16" Margin="16,10,16,16">
 
         <!-- 左侧边栏 -->
         <StackPanel x:Name="SettingsSideBar"

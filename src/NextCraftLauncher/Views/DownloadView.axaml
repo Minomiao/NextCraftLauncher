@@ -10,6 +10,14 @@
              x:DataType="vm:MainViewModel">
 
     <UserControl.Styles>
+        <!-- 列表容器保持全宽，靠 item 边距手动内缩；这样进入动画有足够空间，不会被列表视口裁切 -->
+        <Style Selector="ListBox.enterRight30 ListBoxItem">
+            <Setter Property="Margin" Value="0,0,30,0" />
+        </Style>
+        <Style Selector="ListBox.enterRight32 ListBoxItem">
+            <Setter Property="Margin" Value="0,0,32,0" />
+        </Style>
+
         <Style Selector="Button.versionRow">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -103,7 +111,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid>
+    <Grid Margin="0,10,0,16">
 
         <!-- ================= 侧边栏视图 ================= -->
         <Grid ColumnDefinitions="Auto,*"
@@ -111,7 +119,7 @@
 
             <!-- 左侧边栏：进入次级页面后只保留底部的任务区，上方入口收起 -->
             <Grid Width="176"
-                  Margin="0,0,16,0"
+                  Margin="18,0,16,0"
                   RowDefinitions="*,Auto">
                 <StackPanel x:Name="SectionSideBar"
                             Spacing="2"
@@ -220,7 +228,7 @@
 
                 <!-- 游戏目录：只在游戏版本页显示 -->
                 <TextBlock Text="{Binding MinecraftDirectory}"
-                           Margin="0,0,0,14"
+                           Margin="0,0,16,14"
                            IsVisible="{Binding IsDownloadVersionsSelected}"
                            Classes="caption"
                            VerticalAlignment="Center"
@@ -236,7 +244,8 @@
                         <Grid RowDefinitions="Auto,*" RowSpacing="10"
                               IsVisible="{Binding !IsRemoteVersionDetailOpen}">
 
-                            <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="8"
+                                  Margin="0,0,16,0">
                                 <TextBox Classes="toolbar"
                                          Text="{Binding RemoteVersionSearch}"
                                          PlaceholderText="搜索版本号…" />
@@ -254,10 +263,10 @@
 
                             <Grid Grid.Row="1">
                                 <ListBox x:Name="RemoteVersionsList"
-                                         Classes="versionList"
+                                         Classes="versionList enterRight30"
                                          ItemsSource="{Binding RemoteVersionRows}"
                                          Background="Transparent"
-                                         Padding="0,0,14,0">
+                                         Padding="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:RemoteVersionListRowViewModel">
                                             <Grid>
@@ -327,10 +336,10 @@
                             <Grid Grid.Row="1" RowDefinitions="*">
                                 <!-- 与游戏版本列表同构：分组标题行 + 版本行，共用 versionRow 样式 -->
                                 <ListBox x:Name="LoaderVersionsList"
-                                         Classes="versionList"
+                                         Classes="versionList enterRight30"
                                          ItemsSource="{Binding LoaderVersionRows}"
                                          Background="Transparent"
-                                         Padding="0,0,14,0">
+                                         Padding="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:LoaderVersionListRowViewModel">
                                             <Grid>
@@ -432,7 +441,8 @@
                         <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10"
                               IsVisible="{Binding !IsModDetailOpen}">
 
-                            <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                            <Grid RowDefinitions="Auto,Auto" RowSpacing="8"
+                                  Margin="0,0,16,0">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                     <TextBox Classes="toolbar"
                                              Text="{Binding ModSearchText}"
@@ -475,17 +485,19 @@
 
                             <TextBlock Grid.Row="1"
                                        Text="{Binding ModStatus}"
-                                       Classes="meta" />
+                                       Classes="meta"
+                                       Margin="0,0,16,0" />
 
                             <ScrollViewer Grid.Row="2"
                                           x:Name="ModResultsScroll"
                                           VerticalScrollBarVisibility="Auto">
-                                <StackPanel Spacing="6" Margin="0,0,10,0">
+                                <StackPanel Spacing="6">
                                     <ItemsControl x:Name="ModResultsItems" ItemsSource="{Binding ModProjects}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ModProjectItemViewModel">
                                                 <Button Classes="versionRow"
-                                                        Command="{Binding SelectCommand}">
+                                                        Command="{Binding SelectCommand}"
+                                                        Margin="0,0,32,0">
                                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                                         <controls:RemoteImage Width="44"
                                                                               Height="44"
@@ -536,7 +548,8 @@
                         <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10"
                               IsVisible="{Binding IsModDetailOpen}">
 
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                  Margin="0,0,16,0">
                                 <controls:RemoteImage Width="48"
                                                       Height="48"
                                                       VerticalAlignment="Top"
@@ -556,12 +569,14 @@
 
                             <TextBlock Grid.Row="1"
                                        Text="{Binding ModDetailStatus}"
-                                       Classes="meta" />
+                                       Classes="meta"
+                                       Margin="0,0,16,0" />
 
                             <!-- 版本条：推荐 + 全部 + 该模组支持过的游戏版本，横向滚动 -->
                             <ScrollViewer Grid.Row="2"
                                           HorizontalScrollBarVisibility="Hidden"
                                           VerticalScrollBarVisibility="Disabled"
+                                          Margin="0,0,16,0"
                                           IsVisible="{Binding ShowModVersionFilters}">
                                 <ItemsControl ItemsSource="{Binding ModVersionFilters}">
                                     <ItemsControl.ItemsPanel>
@@ -582,10 +597,10 @@
 
                             <ListBox x:Name="ModVersionList"
                                      Grid.Row="3"
-                                     Classes="versionList"
+                                     Classes="versionList enterRight32"
                                      ItemsSource="{Binding ModVersionRows}"
                                      Background="Transparent"
-                                     Padding="0,0,14,0">
+                                     Padding="0">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ModVersionListRowViewModel">
                                         <Grid>
@@ -636,7 +651,7 @@
                             <Grid Grid.Row="4"
                                   ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8"
-                                  Margin="16,2,14,0">
+                                  Margin="16,2,16,0">
                                 <StackPanel Spacing="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SelectedModFileTitle}"
                                                Classes="body"
@@ -661,7 +676,7 @@
                     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12"
                           IsVisible="{Binding IsDownloadJavaSelected}">
 
-                        <StackPanel Spacing="12">
+                        <StackPanel Spacing="12" Margin="0,0,16,0">
                             <TextBlock Text="下载所需 Java" Classes="section" />
 
                             <Grid ColumnDefinitions="76,*"
@@ -715,10 +730,11 @@
                                     HorizontalAlignment="Left" />
                         </StackPanel>
 
-                        <Border Grid.Row="1" Classes="hline" />
+                        <Border Grid.Row="1" Classes="hline" Margin="0,0,16,0" />
 
                         <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" RowSpacing="8">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                                  Margin="0,0,16,0">
                                 <TextBlock Text="全部 Java 运行时" Classes="section" />
                                 <Button Grid.Column="1"
                                         Classes="toolbar soft"
@@ -731,12 +747,15 @@
                             <TextBlock Grid.Row="1"
                                        Text="{Binding JavaRuntimeCatalogStatus}"
                                        IsVisible="{Binding !IsJavaRuntimeCatalogFailed}"
-                                       Classes="meta" />
+                                       Classes="meta"
+                                       Margin="0,0,16,0" />
 
                             <Grid Grid.Row="2">
                                 <ListBox x:Name="JavaRuntimeList"
+                                         Classes="enterRight30"
                                          ItemsSource="{Binding AvailableJavaRuntimes}"
-                                         Background="Transparent">
+                                         Background="Transparent"
+                                         Padding="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:RemoteJavaRuntimeItemViewModel">
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="2,5">
@@ -779,6 +798,7 @@
 
         <!-- ================= 任务独立视图 ================= -->
         <Grid ColumnDefinitions="180,1,*" ColumnSpacing="20"
+              Margin="16,10,0,16"
               IsVisible="{Binding IsDownloadRunningSelected}">
 
             <!-- 左列：统计，分割线不再被按钮行截断 -->
@@ -845,7 +865,8 @@
 
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DownloadTaskViewModel">
-                                <Border Classes="card">
+                                <Border Classes="card"
+                                        Margin="0,0,20,0">
                                     <StackPanel Spacing="10">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding Title}"

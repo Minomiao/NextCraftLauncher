@@ -236,6 +236,10 @@
                 </ControlTemplate>
             </Setter>
         </Style>
+        <!-- 内容较宽的分栏（如版本管理页的游戏文件夹列表） -->
+        <Style Selector="controls|SideBar.wide">
+            <Setter Property="Width" Value="234" />
+        </Style>
 
         <!-- 次按钮：沿用主题自带的灰底，无边框 -->
         <Style Selector="Button.soft">

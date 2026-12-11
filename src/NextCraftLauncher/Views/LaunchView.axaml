@@ -481,7 +481,7 @@
 
                     <!-- 左侧：游戏文件夹；“本地版本”在右侧铺开 -->
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,10,0,16">
-                        <controls:SideBar>
+                        <controls:SideBar Classes="wide">
                         <Grid RowDefinitions="Auto,*" RowSpacing="6">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Text="游戏文件夹"

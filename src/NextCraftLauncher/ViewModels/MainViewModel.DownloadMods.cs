@@ -269,12 +269,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // 没预取过（例如启动时预取被取消）：进页面时补一次。
             _modPageInitialized = true;
             UpdateModFiltersFromSelection();
-
-            // 光影的推荐页暂不实现，空关键字不自动搜索。
-            if (type != ModProjectType.Shader)
-                _ = ShowModsAsync();
+            _ = ShowModsAsync();
         }
-        else if (type != ModProjectType.Shader && ModProjects.Count == 0 && !IsModsLoading)
+        else if (ModProjects.Count == 0 && !IsModsLoading)
         {
             // 预取失败时列表为空，进页面再试一次（优先用缓存）。
             _ = ShowModsAsync();
@@ -299,16 +296,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task FetchModPageAsync(int page, bool newSearch, bool ignoreCache = false)
     {
-        // 光影暂不提供空关键字的默认列表。
-        if (newSearch && _modPageType == ModProjectType.Shader && ModSearchText.Trim().Length == 0)
-        {
-            _modActiveQuery = null;
-            ModProjects.Clear();
-            IsModDetailOpen = false;
-            ModStatus = "输入关键字搜索光影";
-            return;
-        }
-
         _modSearchCts?.Cancel();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _modSearchCts = cts;

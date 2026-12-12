@@ -20,6 +20,9 @@ public static class ModCatalog
     private const string ModrinthApi = "https://api.modrinth.com/v2";
     private const string CurseForgeApi = "https://api.curseforge.com/v1";
 
+    /// <summary>CurseForge 光影分类的 classId；首次查询后缓存在进程内。</summary>
+    private static int? _shaderClassId;
+
     /// <summary>CurseForge 的 API Key；为空时只提供 Modrinth 结果。</summary>
     public static string? CurseForgeApiKey { get; set; }
 
@@ -64,6 +67,9 @@ public static class ModCatalog
         CancellationToken cancellationToken = default)
     {
         page = Math.Max(1, page);
+
+        // 光影目前只开放 Modrinth；CurseForge 分支保留但不进入。
+        if (type == ModProjectType.Shader) platform = ModPlatform.Modrinth;
 
         if (platform == ModPlatform.CurseForge && string.IsNullOrWhiteSpace(CurseForgeApiKey))
             throw new InvalidOperationException("需要 CurseForge API Key（可设置环境变量 NCL_CURSEFORGE_API_KEY）");
@@ -155,7 +161,12 @@ public static class ModCatalog
         int limit,
         CancellationToken cancellationToken)
     {
-        var projectType = type == ModProjectType.ResourcePack ? "resourcepack" : "mod";
+        var projectType = type switch
+        {
+            ModProjectType.ResourcePack => "resourcepack",
+            ModProjectType.Shader => "shader",
+            _ => "mod",
+        };
         var facets = new List<string> { $"[\"project_type:{projectType}\"]" };
 
         if (type == ModProjectType.Mod && !string.IsNullOrWhiteSpace(loader))
@@ -213,8 +224,16 @@ public static class ModCatalog
         int limit,
         CancellationToken cancellationToken)
     {
-        var classId = type == ModProjectType.ResourcePack ? 12 : 6;
-        var url = $"{CurseForgeApi}/mods/search?gameId=432&classId={classId}&sortField=2&sortOrder=desc" +
+        var classId = type switch
+        {
+            ModProjectType.ResourcePack => 12,
+            ModProjectType.Shader => await ResolveShaderClassIdAsync(cancellationToken),
+            _ => 6,
+        };
+
+        if (classId is not { } resolvedClassId) return SourcePage.Empty;
+
+        var url = $"{CurseForgeApi}/mods/search?gameId=432&classId={resolvedClassId}&sortField=2&sortOrder=desc" +
                   $"&pageSize={limit}&index={offset}";
 
         var loaderType = type == ModProjectType.Mod ? CurseForgeLoaderType(loader) : null;
@@ -723,7 +742,42 @@ public static class ModCatalog
 
     public static bool IsLoaderName(string value)
         => value.Trim().ToLowerInvariant() is
-            "forge" or "fabric" or "neoforge" or "quilt" or "liteloader" or "cauldron" or "rift";
+            "forge" or "fabric" or "neoforge" or "quilt" or "liteloader" or "cauldron" or "rift"
+            or "iris" or "optifine" or "canvas";
+
+    /// <summary>CurseForge 的光影 classId 不硬编码，查一次分类后缓存。</summary>
+    private static async Task<int?> ResolveShaderClassIdAsync(CancellationToken cancellationToken)
+    {
+        if (_shaderClassId is { } cached) return cached;
+
+        try
+        {
+            var url = $"{CurseForgeApi}/categories?gameId=432&classesOnly=true";
+            using var document = await GetJsonAsync(url, cancellationToken, CurseForgeApiKey);
+
+            if (!document.RootElement.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var entry in data.EnumerateArray())
+            {
+                var name = String(entry, "name");
+                if (name is null || !name.Contains("Shader", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var id = (int)Long(entry, "id");
+                _shaderClassId = id;
+                return id;
+            }
+        }
+        catch (Exception exception)
+        {
+            LauncherLog.Warn($"获取 CurseForge 光影分类失败：{exception.Message}");
+        }
+
+        return null;
+    }
 
     private static string? CurseForgeLogo(JsonElement entry)
         => entry.TryGetProperty("logo", out var logo) && logo.ValueKind == JsonValueKind.Object

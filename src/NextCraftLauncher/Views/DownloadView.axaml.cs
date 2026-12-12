@@ -225,6 +225,16 @@ public partial class DownloadView : UserControl
         e.Handled = true;
     }
 
+    private void OnShaderSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        if (DataContext is not MainViewModel viewModel) return;
+        if (!viewModel.SearchShadersCommand.CanExecute(null)) return;
+
+        viewModel.SearchShadersCommand.Execute(null);
+        e.Handled = true;
+    }
+
     private async Task<string?> PickModSavePathAsync(string fileName, string defaultDirectory)
     {
         var topLevel = TopLevel.GetTopLevel(this);

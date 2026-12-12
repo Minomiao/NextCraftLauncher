@@ -50,7 +50,12 @@ public static class ModSearchCache
             _ => "all",
         };
 
-        var prefix = type == ModProjectType.ResourcePack ? "resourcepack_" : string.Empty;
+        var prefix = type switch
+        {
+            ModProjectType.ResourcePack => "resourcepack_",
+            ModProjectType.Shader => "shader_",
+            _ => string.Empty,
+        };
         var name = prefix + Sanitize(gameVersion) + "_" + Sanitize(loader) + "_" + Sanitize(query);
         if (name.Length > 60)
             name = name[..40] + "-" + Hash(name);

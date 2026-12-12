@@ -234,6 +234,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SelectedRemoteVersion = item;
         IsRemoteVersionDetailOpen = true;
         IsVersionDetailShaderTabSelected = false;
+        ResetShaderState();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;

@@ -430,8 +430,9 @@
                                        VerticalAlignment="Center"
                                        IsVisible="{Binding IsVersionDetailShaderTabSelected}" />
 
+                            <!-- 与列表行右缘对齐：item 边距 30 + ListBoxItem 横向 padding 4 -->
                             <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"
-                                  Margin="0,0,30,0"
+                                  Margin="0,0,34,0"
                                   IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />
@@ -675,10 +676,11 @@
                             </ListBox>
 
                             <!-- 底部的下载栏：未选中时也显示，按钮置灰 -->
+                            <!-- 与列表行右缘对齐：item 边距 32 + ListBoxItem 横向 padding 4 -->
                             <Grid Grid.Row="4"
                                   ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8"
-                                  Margin="16,2,32,0">
+                                  Margin="16,2,36,0">
                                 <StackPanel Spacing="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SelectedModFileTitle}"
                                                Classes="body"

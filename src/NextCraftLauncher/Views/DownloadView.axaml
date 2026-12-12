@@ -317,7 +317,8 @@
                         <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10"
                               IsVisible="{Binding IsRemoteVersionDetailOpen}">
 
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12"
+                                  Margin="0,0,16,0">
                                 <controls:BlockIcon Grid.Column="0"
                                                     Width="64"
                                                     Height="64"
@@ -336,7 +337,8 @@
                             <!-- 横向分页：加载器 / 光影 -->
                             <StackPanel Grid.Row="1"
                                         Orientation="Horizontal"
-                                        Spacing="4">
+                                        Spacing="4"
+                                        Margin="0,0,16,0">
                                 <Button Classes="chip"
                                         Classes.selected="{Binding IsVersionDetailLoaderTabSelected}"
                                         Content="加载器"
@@ -429,6 +431,7 @@
                                        IsVisible="{Binding IsVersionDetailShaderTabSelected}" />
 
                             <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"
+                                  Margin="0,0,16,0"
                                   IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />

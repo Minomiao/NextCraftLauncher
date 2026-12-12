@@ -137,7 +137,7 @@ public partial class DownloadView : UserControl
             DownloadSection.Versions => viewModel.IsRemoteVersionDetailOpen
                 ? LoaderVersionsList
                 : RemoteVersionsList,
-            DownloadSection.Mods or DownloadSection.ResourcePacks => viewModel.IsModDetailOpen
+            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders => viewModel.IsModDetailOpen
                 ? ModVersionList
                 : ModResultsItems,
             DownloadSection.Java => JavaRuntimeList,
@@ -147,7 +147,8 @@ public partial class DownloadView : UserControl
 
         if (target is null) return;
 
-        var isContentList = viewModel.CurrentDownloadSection is DownloadSection.Mods or DownloadSection.ResourcePacks;
+        var isContentList = viewModel.CurrentDownloadSection is
+            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders;
         var rows = EnterAnimation.RealizedRows(target).ToList();
 
         if (rows.Count == 0)
@@ -222,16 +223,6 @@ public partial class DownloadView : UserControl
         if (!viewModel.SearchModsCommand.CanExecute(null)) return;
 
         viewModel.SearchModsCommand.Execute(null);
-        e.Handled = true;
-    }
-
-    private void OnShaderSearchKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        if (DataContext is not MainViewModel viewModel) return;
-        if (!viewModel.SearchShadersCommand.CanExecute(null)) return;
-
-        viewModel.SearchShadersCommand.Execute(null);
         e.Handled = true;
     }
 

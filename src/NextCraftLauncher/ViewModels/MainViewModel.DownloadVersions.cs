@@ -215,26 +215,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         return row;
     }
 
-    /// <summary>版本详情页的横向分页：默认「加载器」，可切到「光影」。</summary>
-    [ObservableProperty] private bool _isVersionDetailShaderTabSelected;
-
-    public bool IsVersionDetailLoaderTabSelected => !IsVersionDetailShaderTabSelected;
-
-    partial void OnIsVersionDetailShaderTabSelectedChanged(bool value)
-        => OnPropertyChanged(nameof(IsVersionDetailLoaderTabSelected));
-
-    [RelayCommand]
-    private void ShowVersionDetailLoaderTab() => IsVersionDetailShaderTabSelected = false;
-
-    [RelayCommand]
-    private void ShowVersionDetailShaderTab() => IsVersionDetailShaderTabSelected = true;
-
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
     {
         SelectedRemoteVersion = item;
         IsRemoteVersionDetailOpen = true;
-        IsVersionDetailShaderTabSelected = false;
-        ResetShaderState();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;

@@ -113,7 +113,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>搜索时可选的原版版本；在打开 Mod 页时用本地版本填充。</summary>
     public ObservableCollection<string> ModGameVersions { get; } = new();
 
-    public IReadOnlyList<string> ModSources { get; } = new[] { "全部", "CurseForge", "Modrinth" };
+    /// <summary>搜索来源；光影只提供 Modrinth，进入光影页时替换成单项列表。</summary>
+    public ObservableCollection<string> ModSources { get; } = new() { "全部", "CurseForge", "Modrinth" };
 
     /// <summary>版本条当前是否选中「推荐」（按已安装的游戏版本匹配）。</summary>
     [ObservableProperty] private bool _isModRecommendSelected;
@@ -158,11 +159,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanGoNextModPage));
     }
 
-    private ModPlatform? SelectedModPlatform => SelectedModSourceIndex switch
+    private ModPlatform? SelectedModPlatform => _modPageType switch
     {
-        1 => ModPlatform.CurseForge,
-        2 => ModPlatform.Modrinth,
-        _ => null,
+        ModProjectType.Shader => ModPlatform.Modrinth,
+        _ => SelectedModSourceIndex switch
+        {
+            1 => ModPlatform.CurseForge,
+            2 => ModPlatform.Modrinth,
+            _ => null,
+        },
     };
 
     private string? SelectedModGameVersionFilter =>
@@ -201,7 +206,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 进入 Mod / 材质包页：类型变了就清空上一个类型的状态，否则保留上次的搜索结果。
+    /// 进入内容页（Mod / 材质包 / 光影）：类型变了就清空上一个类型的状态，否则保留上次的搜索结果。
     /// </summary>
     private void EnterContentSection(ModProjectType type)
     {
@@ -226,9 +231,33 @@ public partial class MainViewModel : ObservableObject, IDisposable
             SelectedModFileTarget = null;
             ModPage = 1;
             ModTotalPages = 1;
-            ModStatus = type == ModProjectType.ResourcePack
-                ? "输入关键字搜索材质包"
-                : "输入关键字搜索 Mod";
+            ModStatus = type switch
+            {
+                ModProjectType.ResourcePack => "输入关键字搜索材质包",
+                ModProjectType.Shader => "输入关键字搜索光影",
+                _ => "输入关键字搜索 Mod",
+            };
+
+            // 光影只走 Modrinth，来源下拉里不出现 CurseForge。
+            if (type == ModProjectType.Shader)
+            {
+                if (ModSources.Count != 1 || ModSources[0] != "Modrinth")
+                {
+                    SelectedModSourceIndex = -1;
+                    ModSources.Clear();
+                    ModSources.Add("Modrinth");
+                    SelectedModSourceIndex = 0;
+                }
+            }
+            else if (ModSources.Count != 3)
+            {
+                SelectedModSourceIndex = -1;
+                ModSources.Clear();
+                ModSources.Add("全部");
+                ModSources.Add("CurseForge");
+                ModSources.Add("Modrinth");
+                SelectedModSourceIndex = 0;
+            }
 
             OnPropertyChanged(nameof(ShowModVersionFilters));
             OnPropertyChanged(nameof(IsModSearchLoaderVisible));
@@ -240,9 +269,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // 没预取过（例如启动时预取被取消）：进页面时补一次。
             _modPageInitialized = true;
             UpdateModFiltersFromSelection();
-            _ = ShowModsAsync();
+
+            // 光影的推荐页暂不实现，空关键字不自动搜索。
+            if (type != ModProjectType.Shader)
+                _ = ShowModsAsync();
         }
-        else if (ModProjects.Count == 0 && !IsModsLoading)
+        else if (type != ModProjectType.Shader && ModProjects.Count == 0 && !IsModsLoading)
         {
             // 预取失败时列表为空，进页面再试一次（优先用缓存）。
             _ = ShowModsAsync();
@@ -267,6 +299,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task FetchModPageAsync(int page, bool newSearch, bool ignoreCache = false)
     {
+        // 光影暂不提供空关键字的默认列表。
+        if (newSearch && _modPageType == ModProjectType.Shader && ModSearchText.Trim().Length == 0)
+        {
+            _modActiveQuery = null;
+            ModProjects.Clear();
+            IsModDetailOpen = false;
+            ModStatus = "输入关键字搜索光影";
+            return;
+        }
+
         _modSearchCts?.Cancel();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _modSearchCts = cts;
@@ -316,7 +358,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 result.Projects.Select(project => new ModProjectItemViewModel(project, SelectModProject)));
 
             ModStatus = ModProjects.Count == 0
-                ? request.Type == ModProjectType.ResourcePack ? "没有找到材质包" : "没有找到 Mod"
+                ? request.Type switch
+                {
+                    ModProjectType.ResourcePack => "没有找到材质包",
+                    ModProjectType.Shader => "没有找到光影",
+                    _ => "没有找到 Mod",
+                }
                 : string.Empty;
 
             // 后台静默把后续页面和每个工程的文件列表准备好（低优先级线程）。
@@ -357,9 +404,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ModVersionFilters.Clear();
         _expandedModVersionGroups.Clear();
         _selectedModVersionFilter = null;
-        IsModRecommendSelected = item.Project.Type == ModProjectType.ResourcePack
-            ? _settings.ResourcePackDetailStartsWithRecommend
-            : _settings.ModDetailStartsWithRecommend;
+        IsModRecommendSelected = item.Project.Type switch
+        {
+            ModProjectType.Mod => _settings.ModDetailStartsWithRecommend,
+            ModProjectType.ResourcePack => _settings.ResourcePackDetailStartsWithRecommend,
+            // 光影推荐页暂未实现，默认进入「全部」。
+            _ => false,
+        };
         SelectedModFile = null;
         SelectedModFileTarget = null;
         OnPropertyChanged(nameof(ShowModVersionFilters));
@@ -579,9 +630,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (source.Count == 0)
         {
-            ModDetailStatus = _modDetailType == ModProjectType.ResourcePack
-                ? "该材质包没有可用文件"
-                : "该 Mod 没有可用文件";
+            ModDetailStatus = _modDetailType switch
+            {
+                ModProjectType.ResourcePack => "该材质包没有可用文件",
+                ModProjectType.Shader => "该光影没有可用文件",
+                _ => "该 Mod 没有可用文件",
+            };
         }
         else if (_selectedModVersionFilter is null)
         {
@@ -599,6 +653,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private void ApplyRecommendRows()
     {
+        // 推荐页暂不实现：保留入口，但内容留空。
+        if (_modDetailType == ModProjectType.Shader)
+        {
+            ModDetailStatus = "推荐页暂未实现";
+            return;
+        }
+
         var targets = RecommendTargets(_modDetailType);
 
         var ordered = _allModVersions
@@ -767,7 +828,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var version = item.Version;
         var type = _modDetailType;
-        var typeLabel = type == ModProjectType.ResourcePack ? "材质包" : "Mod";
+        var typeLabel = type switch
+        {
+            ModProjectType.ResourcePack => "材质包",
+            ModProjectType.Shader => "光影",
+            _ => "Mod",
+        };
 
         // 推荐页：落到该行的目标版本；其余页面：存进 NCL/user/mods 或 NCL/user/resourcepacks。
         var target = targetVersion is not null
@@ -783,7 +849,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var defaultFolder = type == ModProjectType.ResourcePack ? "resourcepacks" : "mods";
+            var defaultFolder = type switch
+            {
+                ModProjectType.ResourcePack => "resourcepacks",
+                ModProjectType.Shader => "shaderpacks",
+                _ => "mods",
+            };
             var defaultDirectory = Path.Combine(MinecraftDirectory, defaultFolder);
             target = await ModSaveFilePicker(version.FileName, defaultDirectory);
             if (string.IsNullOrWhiteSpace(target)) return;
@@ -796,9 +867,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (task is null) return;
 
         // 下载已经进了任务队列；根据设置决定是否退出详情页并切到任务页。
-        var jumpToTasks = type == ModProjectType.ResourcePack
-            ? JumpToTasksAfterResourcePackDownload
-            : JumpToTasksAfterModDownload;
+        // 光影复用材质包的下载行为设置。
+        var jumpToTasks = type == ModProjectType.Mod
+            ? JumpToTasksAfterModDownload
+            : JumpToTasksAfterResourcePackDownload;
         if (jumpToTasks)
         {
             CloseModDetail();
@@ -843,9 +915,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ModDetailStatus = $"已下载：{fileName}";
             Status = $"{typeLabel} 已下载：{fileName}";
 
-            var openFolder = type == ModProjectType.ResourcePack
-                ? OpenFolderAfterResourcePackDownload
-                : OpenFolderAfterModDownload;
+            var openFolder = type == ModProjectType.Mod
+                ? OpenFolderAfterModDownload
+                : OpenFolderAfterResourcePackDownload;
             if (openFolder)
                 RevealFile(target);
         }
@@ -863,11 +935,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>本机的资源库：NCL/user/mods 或 NCL/user/resourcepacks，按名字分文件夹。</summary>
+    /// <summary>本机的资源库：NCL/user/mods、resourcepacks 或 shaderpacks，按名字分文件夹。</summary>
     private string UserContentDirectory(ModProjectType type)
     {
         var name = string.IsNullOrWhiteSpace(ModDetailTitle) ? "unknown" : ModDetailTitle.Trim();
-        var folder = type == ModProjectType.ResourcePack ? "resourcepacks" : "mods";
+        var folder = type switch
+        {
+            ModProjectType.ResourcePack => "resourcepacks",
+            ModProjectType.Shader => "shaderpacks",
+            _ => "mods",
+        };
         return Path.Combine(AppSettings.UserDirectory, folder, SanitizeModFileName(name));
     }
 
@@ -878,7 +955,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 文件应落入的资源目录（mods / resourcepacks）；版本不兼容或未指定目标时返回 null。
+    /// 文件应落入的资源目录（mods / resourcepacks / shaderpacks）；版本不兼容或未指定目标时返回 null。
     /// 只算路径，不建目录，供界面展示和下载前解析共用。
     /// </summary>
     private string? ResolveModsDirectory(VersionSummary? target, ModVersion version, ModProjectType type)
@@ -892,7 +969,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        // 材质包不区分加载器。
+        // 材质包与光影不区分加载器。
         if (type == ModProjectType.Mod)
         {
             var loaderTags = ModCatalog.LoaderTags(target.Loader);
@@ -915,7 +992,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _settings.DefaultIsolation).IsIsolated;
 
         var gameDirectory = isolated ? versionDirectory : MinecraftDirectory;
-        var contentFolder = type == ModProjectType.ResourcePack ? "resourcepacks" : "mods";
+        var contentFolder = type switch
+        {
+            ModProjectType.ResourcePack => "resourcepacks",
+            ModProjectType.Shader => "shaderpacks",
+            _ => "mods",
+        };
         return Path.Combine(gameDirectory, contentFolder);
     }
 

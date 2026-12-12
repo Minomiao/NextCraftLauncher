@@ -137,6 +137,10 @@
                             Content="材质包"
                             Command="{Binding ShowDownloadResourcePacksCommand}" />
                     <Button Classes="side"
+                            Classes.selected="{Binding IsDownloadShadersSelected}"
+                            Content="光影"
+                            Command="{Binding ShowDownloadShadersCommand}" />
+                    <Button Classes="side"
                             Classes.selected="{Binding IsDownloadJavaSelected}"
                             Content="Java"
                             Command="{Binding ShowDownloadJavaCommand}" />
@@ -312,8 +316,8 @@
                             </Grid>
                         </Grid>
 
-                        <!-- 版本详情：加载器版本 + 原版下载；顶部横向分页切换到光影 -->
-                        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10"
+                        <!-- 版本详情：加载器版本 + 原版下载 -->
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10"
                               IsVisible="{Binding IsRemoteVersionDetailOpen}">
 
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12"
@@ -333,23 +337,7 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- 横向分页：加载器 / 光影 -->
-                            <StackPanel Grid.Row="1"
-                                        Orientation="Horizontal"
-                                        Spacing="4"
-                                        Margin="0,0,16,0">
-                                <Button Classes="chip"
-                                        Classes.selected="{Binding IsVersionDetailLoaderTabSelected}"
-                                        Content="加载器"
-                                        Command="{Binding ShowVersionDetailLoaderTabCommand}" />
-                                <Button Classes="chip"
-                                        Classes.selected="{Binding IsVersionDetailShaderTabSelected}"
-                                        Content="光影"
-                                        Command="{Binding ShowVersionDetailShaderTabCommand}" />
-                            </StackPanel>
-
-                            <Grid Grid.Row="2" RowDefinitions="*"
-                                  IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
+                            <Grid Grid.Row="1" RowDefinitions="*">
                                 <!-- 与游戏版本列表同构：分组标题行 + 版本行，共用 versionRow 样式 -->
                                 <ListBox x:Name="LoaderVersionsList"
                                          Classes="versionList enterRight"
@@ -421,147 +409,9 @@
                                 </ListBox>
                             </Grid>
 
-                            <!-- 光影：搜索 → 项目文件 → 下载到 shaderpacks -->
-                            <Grid Grid.Row="2"
-                                  RowDefinitions="Auto,*"
-                                  RowSpacing="10"
-                                  IsVisible="{Binding IsVersionDetailShaderTabSelected}">
-
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
-                                      Margin="0,0,16,0">
-                                    <TextBox Classes="toolbar"
-                                             Text="{Binding ShaderSearchText}"
-                                             PlaceholderText="搜索光影…"
-                                             KeyDown="OnShaderSearchKeyDown" />
-                                    <Button Grid.Column="1"
-                                            Classes="toolbar primary"
-                                            Content="搜索"
-                                            Command="{Binding SearchShadersCommand}"
-                                            IsEnabled="{Binding !IsShaderLoading}" />
-                                </Grid>
-
-                                <Grid Grid.Row="1">
-                                    <!-- 搜索结果 -->
-                                    <Grid RowDefinitions="Auto,*" RowSpacing="8"
-                                          IsVisible="{Binding !IsShaderDetailOpen}">
-                                        <TextBlock Text="{Binding ShaderStatus}"
-                                                   Classes="meta"
-                                                   Margin="0,0,16,0" />
-
-                                        <ScrollViewer Grid.Row="1"
-                                                      VerticalScrollBarVisibility="Auto">
-                                            <ItemsControl ItemsSource="{Binding ShaderProjects}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:ModProjectItemViewModel">
-                                                        <Button Classes="versionRow"
-                                                                Command="{Binding SelectCommand}"
-                                                                Margin="0,0,16,0">
-                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                                <controls:RemoteImage Width="44"
-                                                                                      Height="44"
-                                                                                      VerticalAlignment="Top"
-                                                                                      SourceUrl="{Binding IconUrl}"
-                                                                                      CacheKey="{Binding IconKey}" />
-                                                                <StackPanel Grid.Column="1" Spacing="2">
-                                                                    <TextBlock Text="{Binding Name}"
-                                                                               Classes="bodyStrong"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                    <TextBlock Text="{Binding Subtitle}"
-                                                                               Classes="caption" />
-                                                                    <TextBlock Text="{Binding Description}"
-                                                                               Classes="caption"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                </StackPanel>
-                                                            </Grid>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
-                                    </Grid>
-
-                                    <!-- 项目文件 -->
-                                    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8"
-                                          IsVisible="{Binding IsShaderDetailOpen}">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10"
-                                              Margin="0,0,16,0">
-                                            <controls:RemoteImage Width="48"
-                                                                  Height="48"
-                                                                  VerticalAlignment="Top"
-                                                                  SourceUrl="{Binding SelectedShaderProject.IconUrl}"
-                                                                  CacheKey="{Binding SelectedShaderProject.IconKey}" />
-                                            <StackPanel Grid.Column="1" Spacing="2">
-                                                <TextBlock Text="{Binding ShaderDetailTitle}"
-                                                           Classes="title"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding ShaderDetailDescription}"
-                                                           Classes="meta"
-                                                           MaxHeight="54"
-                                                           TextWrapping="Wrap"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <Button Grid.Column="2"
-                                                    Classes="soft"
-                                                    Content="返回"
-                                                    VerticalAlignment="Top"
-                                                    Command="{Binding CloseShaderDetailCommand}" />
-                                        </Grid>
-
-                                        <TextBlock Grid.Row="1"
-                                                   Text="{Binding ShaderDetailStatus}"
-                                                   Classes="meta"
-                                                   Margin="0,0,16,0" />
-
-                                        <ListBox x:Name="ShaderVersionList"
-                                                 Grid.Row="2"
-                                                 Classes="enterRight"
-                                                 ItemsSource="{Binding ShaderVersions}"
-                                                 SelectedItem="{Binding SelectedShaderFile, Mode=TwoWay}"
-                                                 Background="Transparent"
-                                                 Padding="0">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:ModVersionItemViewModel">
-                                                    <StackPanel Spacing="1" Margin="8,4">
-                                                        <TextBlock Text="{Binding Title}"
-                                                                   Classes="body"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}"
-                                                                   Classes="caption"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-
-                                        <Grid Grid.Row="3"
-                                              ColumnDefinitions="*,Auto"
-                                              ColumnSpacing="8"
-                                              Margin="0,2,16,0">
-                                            <StackPanel Spacing="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding SelectedShaderFileTitle}"
-                                                           Classes="body"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding ShaderSaveFolder}"
-                                                           Classes="caption"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding ShaderSaveFolder}" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1"
-                                                    Classes="primary"
-                                                    Content="下载"
-                                                    Height="32"
-                                                    Padding="18,0"
-                                                    IsEnabled="{Binding HasSelectedShaderFile}"
-                                                    Command="{Binding DownloadSelectedShaderCommand}" />
-                                        </Grid>
-                                    </Grid>
-                                </Grid>
-                            </Grid>
-
                             <!-- 与列表行右缘统一为 16 -->
-                            <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"
-                                  Margin="0,0,16,0"
-                                  IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
+                            <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="8"
+                                  Margin="0,0,16,0">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1"
@@ -590,7 +440,7 @@
                         </Grid>
                     </Grid>
 
-                    <!-- Mod / 材质包下载 -->
+                    <!-- Mod / 材质包 / 光影下载 -->
                     <Grid IsVisible="{Binding IsDownloadContentSelected}">
 
                         <!-- 搜索结果 -->

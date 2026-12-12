@@ -316,8 +316,8 @@
                             </Grid>
                         </Grid>
 
-                        <!-- 版本详情：加载器版本 + 原版下载 -->
-                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10"
+                        <!-- 版本详情：加载器版本 + 原版下载；顶部横向分页预留光影加载器 -->
+                        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10"
                               IsVisible="{Binding IsRemoteVersionDetailOpen}">
 
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12"
@@ -337,7 +337,23 @@
                                 </StackPanel>
                             </Grid>
 
-                            <Grid Grid.Row="1" RowDefinitions="*">
+                            <!-- 横向分页：加载器 / 光影（光影预留给 Iris、OptiFine 安装） -->
+                            <StackPanel Grid.Row="1"
+                                        Orientation="Horizontal"
+                                        Spacing="4"
+                                        Margin="0,0,16,0">
+                                <Button Classes="chip"
+                                        Classes.selected="{Binding IsVersionDetailLoaderTabSelected}"
+                                        Content="加载器"
+                                        Command="{Binding ShowVersionDetailLoaderTabCommand}" />
+                                <Button Classes="chip"
+                                        Classes.selected="{Binding IsVersionDetailShaderTabSelected}"
+                                        Content="光影"
+                                        Command="{Binding ShowVersionDetailShaderTabCommand}" />
+                            </StackPanel>
+
+                            <Grid Grid.Row="2" RowDefinitions="*"
+                                  IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <!-- 与游戏版本列表同构：分组标题行 + 版本行，共用 versionRow 样式 -->
                                 <ListBox x:Name="LoaderVersionsList"
                                          Classes="versionList enterRight"
@@ -409,9 +425,18 @@
                                 </ListBox>
                             </Grid>
 
+                            <!-- 光影：预留给 Iris / OptiFine 安装 -->
+                            <TextBlock Grid.Row="2"
+                                       Text="Iris / OptiFine 安装待接入"
+                                       Classes="placeholder"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding IsVersionDetailShaderTabSelected}" />
+
                             <!-- 与列表行右缘统一为 16 -->
-                            <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="8"
-                                  Margin="0,0,16,0">
+                            <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"
+                                  Margin="0,0,16,0"
+                                  IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1"

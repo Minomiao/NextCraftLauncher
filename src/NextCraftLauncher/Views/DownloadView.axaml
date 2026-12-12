@@ -10,12 +10,11 @@
              x:DataType="vm:MainViewModel">
 
     <UserControl.Styles>
-        <!-- 列表容器保持全宽，靠 item 边距手动内缩；这样进入动画有足够空间，不会被列表视口裁切 -->
-        <Style Selector="ListBox.enterRight30 ListBoxItem">
-            <Setter Property="Margin" Value="0,0,30,0" />
-        </Style>
-        <Style Selector="ListBox.enterRight32 ListBoxItem">
-            <Setter Property="Margin" Value="0,0,32,0" />
+        <!-- 列表容器保持全宽，靠 item 边距手动内缩；右边距与页面内容统一为 16，
+             同时刚好给进入动画留出 16px 位移空间 -->
+        <Style Selector="ListBox.enterRight ListBoxItem">
+            <Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
 
         <Style Selector="Button.versionRow">
@@ -263,7 +262,7 @@
 
                             <Grid Grid.Row="1">
                                 <ListBox x:Name="RemoteVersionsList"
-                                         Classes="versionList enterRight30"
+                                         Classes="versionList enterRight"
                                          ItemsSource="{Binding RemoteVersionRows}"
                                          Background="Transparent"
                                          Padding="0">
@@ -353,7 +352,7 @@
                                   IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <!-- 与游戏版本列表同构：分组标题行 + 版本行，共用 versionRow 样式 -->
                                 <ListBox x:Name="LoaderVersionsList"
-                                         Classes="versionList enterRight30"
+                                         Classes="versionList enterRight"
                                          ItemsSource="{Binding LoaderVersionRows}"
                                          Background="Transparent"
                                          Padding="0">
@@ -430,9 +429,9 @@
                                        VerticalAlignment="Center"
                                        IsVisible="{Binding IsVersionDetailShaderTabSelected}" />
 
-                            <!-- 与列表行右缘对齐：item 边距 30 + ListBoxItem 横向 padding 4 -->
+                            <!-- 与列表行右缘统一为 16 -->
                             <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"
-                                  Margin="0,0,34,0"
+                                  Margin="0,0,16,0"
                                   IsVisible="{Binding IsVersionDetailLoaderTabSelected}">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />
@@ -525,7 +524,7 @@
                                             <DataTemplate x:DataType="vm:ModProjectItemViewModel">
                                                 <Button Classes="versionRow"
                                                         Command="{Binding SelectCommand}"
-                                                        Margin="0,0,32,0">
+                                                        Margin="0,0,16,0">
                                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                                         <controls:RemoteImage Width="44"
                                                                               Height="44"
@@ -625,7 +624,7 @@
 
                             <ListBox x:Name="ModVersionList"
                                      Grid.Row="3"
-                                     Classes="versionList enterRight32"
+                                     Classes="versionList enterRight"
                                      ItemsSource="{Binding ModVersionRows}"
                                      Background="Transparent"
                                      Padding="0">
@@ -676,11 +675,11 @@
                             </ListBox>
 
                             <!-- 底部的下载栏：未选中时也显示，按钮置灰 -->
-                            <!-- 与列表行右缘对齐：item 边距 32 + ListBoxItem 横向 padding 4 -->
+                            <!-- 与列表行右缘统一为 16 -->
                             <Grid Grid.Row="4"
                                   ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8"
-                                  Margin="16,2,36,0">
+                                  Margin="16,2,16,0">
                                 <StackPanel Spacing="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SelectedModFileTitle}"
                                                Classes="body"
@@ -781,7 +780,7 @@
 
                             <Grid Grid.Row="2">
                                 <ListBox x:Name="JavaRuntimeList"
-                                         Classes="enterRight30"
+                                         Classes="enterRight"
                                          ItemsSource="{Binding AvailableJavaRuntimes}"
                                          Background="Transparent"
                                          Padding="0">
@@ -895,7 +894,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DownloadTaskViewModel">
                                 <Border Classes="card"
-                                        Margin="0,0,20,0">
+                                        Margin="0,0,16,0">
                                     <StackPanel Spacing="10">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding Title}"

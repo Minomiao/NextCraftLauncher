@@ -159,8 +159,8 @@ public partial class DownloadView : UserControl
             rows.Add(target);
         }
 
-        // Mod / 材质包的内容更宽，用更大的位移保持视觉平衡。
-        EnterAnimation.Play(rows, isContentList ? 32 : 20, 45, 190, 240);
+        // 列表与底部操作区统一 16px 内缩，位移也取 16，避免把列表裁切。
+        EnterAnimation.Play(rows, 16, 45, 190, 240);
     }
 
     /// <summary>侧栏结果条目从左侧依次滑入；按条目顺序错开一点时间。</summary>

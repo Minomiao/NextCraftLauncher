@@ -51,7 +51,7 @@ public partial class MainViewModel
         new("Fabric", "fabric"),
         new("NeoForge", "neoforge"),
         new("蜜脾", "honeycomb"),
-        new("模组", "mod"),
+        new("Iris", "iris"),
     };
 
     [ObservableProperty] private int _selectedVersionIconIndex;

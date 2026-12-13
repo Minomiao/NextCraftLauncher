@@ -405,7 +405,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             ModProjectType.Mod => _settings.ModDetailStartsWithRecommend,
             ModProjectType.ResourcePack => _settings.ResourcePackDetailStartsWithRecommend,
-            // 光影推荐页暂未实现，默认进入「全部」。
+            // 光影没有对应的设置项，默认停在「全部」。
             _ => false,
         };
         SelectedModFile = null;
@@ -466,7 +466,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// 推荐页的匹配目标：每个已安装版本一组，标题用它在本地列表里的名字。
-    /// 没有加载器的原版实例不参与。
+    /// Mod 要求实例带加载器；材质包与光影只需要游戏版本对得上。
     /// </summary>
     private sealed record RecommendTarget(
         string Name,
@@ -483,7 +483,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var gameVersion = version.Summary.ClientVersion;
             if (string.IsNullOrWhiteSpace(gameVersion)) continue;
 
-            // 材质包不需要加载器，原版实例也能用。
+            // 材质包不需要加载器，原版实例也能用；光影同理。
             var loaders = type == ModProjectType.Mod
                 ? ModCatalog.LoaderTags(version.Summary.Loader)
                 : new List<string>();
@@ -647,16 +647,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>
     /// 推荐页：每个已安装（且有加载器）的版本一组，标题用它在本地的名字；
     /// 一个文件如果能同时适配多个本地版本，就会在各组里各出现一次。
+    /// 材质包与光影不需要加载器，原版实例也参与。
     /// </summary>
     private void ApplyRecommendRows()
     {
-        // 推荐页暂不实现：保留入口，但内容留空。
-        if (_modDetailType == ModProjectType.Shader)
-        {
-            ModDetailStatus = "推荐页暂未实现";
-            return;
-        }
-
         var targets = RecommendTargets(_modDetailType);
 
         var ordered = _allModVersions
@@ -843,7 +837,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _ => "Mod",
         };
 
-        // 推荐页：落到该行的目标版本；其余页面：存进 NCL/user/mods 或 NCL/user/resourcepacks。
+        // 推荐页：落到该行的目标版本；其余页面：存进 NCL/user/mods、resourcepacks 或 shaderpacks。
         var target = targetVersion is not null
             ? ResolveModTargetPath(targetVersion.Summary, version, type)
             : ResolveUserModPath(version, type);

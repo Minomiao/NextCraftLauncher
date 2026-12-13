@@ -461,6 +461,7 @@
                                         Content="{Binding PrimaryDownloadText}"
                                         Command="{Binding PrimaryDownloadCommand}"
                                         IsEnabled="{Binding CanPrimaryDownload}"
+                                        ToolTip.Tip="{Binding PrimaryDownloadTip}"
                                         HorizontalAlignment="Right"
                                         Height="32"
                                         Padding="18,0" />

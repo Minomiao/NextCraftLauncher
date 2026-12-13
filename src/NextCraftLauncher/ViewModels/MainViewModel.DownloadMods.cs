@@ -474,7 +474,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         List<string> Loaders,
         VersionItemViewModel Version);
 
-    private List<RecommendTarget> RecommendTargets(ModProjectType type)
+    private List<RecommendTarget> RecommendTargets(ModProjectType type, List<string>? needsShaderLoader = null)
     {
         var targets = new List<RecommendTarget>();
 
@@ -483,11 +483,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var gameVersion = version.Summary.ClientVersion;
             if (string.IsNullOrWhiteSpace(gameVersion)) continue;
 
-            // 材质包不需要加载器，原版实例也能用；光影同理。
+            // 材质包不需要加载器，原版实例也能用。
             var loaders = type == ModProjectType.Mod
                 ? ModCatalog.LoaderTags(version.Summary.Loader)
                 : new List<string>();
             if (type == ModProjectType.Mod && loaders.Count == 0) continue;
+
+            // 光影要先有 Iris / OptiFine 才能用，没装的单独记下来提醒。
+            if (type == ModProjectType.Shader && !SupportsShaderPacks(version))
+            {
+                needsShaderLoader?.Add(version.Id);
+                continue;
+            }
 
             targets.Add(new RecommendTarget(version.Id, gameVersion!, loaders, version));
         }
@@ -509,6 +516,44 @@ public partial class MainViewModel : ObservableObject, IDisposable
            (type != ModProjectType.Mod ||
             item.Version.Loaders.Any(loader => target.Loaders.Any(tag =>
                 string.Equals(tag, loader, StringComparison.OrdinalIgnoreCase))));
+
+    /// <summary>光影要能直接用：实例里得有 Iris 或 OptiFine。</summary>
+    private bool SupportsShaderPacks(VersionItemViewModel version)
+    {
+        var summary = version.Summary;
+
+        if (string.Equals(summary.Loader, "OptiFine", StringComparison.OrdinalIgnoreCase)) return true;
+        if (summary.Id.Contains("iris", StringComparison.OrdinalIgnoreCase)) return true;
+        if (summary.Id.Contains("optifine", StringComparison.OrdinalIgnoreCase)) return true;
+
+        return ModsContainShaderLoader(summary);
+    }
+
+    /// <summary>手动把 Iris / OptiFine 当 Mod 装进 mods 的情况：按文件名认一下。</summary>
+    private bool ModsContainShaderLoader(VersionSummary summary)
+    {
+        try
+        {
+            var mods = ResolveContentDirectory(summary, "mods");
+            if (mods is null || !Directory.Exists(mods)) return false;
+
+            foreach (var file in Directory.EnumerateFiles(mods, "*.jar"))
+            {
+                var name = Path.GetFileName(file);
+                if (name.Contains("iris", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("optifine", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // 读不了就当没装，列表照常显示。
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// 重建模组版本条：把同一个大版本的文件并成一格（<c>1.21</c> 涵盖 1.21 / 1.21.1 …），
@@ -645,13 +690,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 推荐页：每个已安装（且有加载器）的版本一组，标题用它在本地的名字；
+    /// 推荐页：每个已安装（且可用）的版本一组，标题用它在本地的名字；
     /// 一个文件如果能同时适配多个本地版本，就会在各组里各出现一次。
-    /// 材质包与光影不需要加载器，原版实例也参与。
+    /// Mod 要带加载器，光影要有 Iris / OptiFine，材质包原版实例也能用。
     /// </summary>
     private void ApplyRecommendRows()
     {
-        var targets = RecommendTargets(_modDetailType);
+        var needsShaderLoader = new List<string>();
+        var targets = RecommendTargets(_modDetailType, needsShaderLoader);
 
         var ordered = _allModVersions
             .OrderByDescending(item => NewestGameVersion(item.Version), MinecraftVersionOrder.Comparer)
@@ -679,9 +725,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 ModVersionRows.Add(ModVersionListRowViewModel.CreateVersion(item, target.Version, SelectModFileRow));
         }
 
-        ModDetailStatus = matched.Count == 0
-            ? "没有适配已安装版本的文件"
-            : $"共 {matched.Count} 个文件";
+        var note = needsShaderLoader.Count switch
+        {
+            0 => null,
+            <= 2 => $"{string.Join("、", needsShaderLoader)} 需要先安装 Iris / OptiFine",
+            _ => $"{needsShaderLoader.Count} 个版本需要先安装 Iris / OptiFine",
+        };
+
+        ModDetailStatus = (matched.Count, note) switch
+        {
+            (0, null) => "没有适配已安装版本的文件",
+            (0, _) => "已安装的版本需要先安装 Iris / OptiFine",
+            (_, null) => $"共 {matched.Count} 个文件",
+            (_, _) => $"共 {matched.Count} 个文件 · {note}",
+        };
     }
 
     private void ToggleModVersionGroup(string key)
@@ -988,6 +1045,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
         }
 
+        var contentFolder = type switch
+        {
+            ModProjectType.ResourcePack => "resourcepacks",
+            ModProjectType.Shader => "shaderpacks",
+            _ => "mods",
+        };
+        return ResolveContentDirectory(target, contentFolder);
+    }
+
+    /// <summary>版本的游戏资源目录：隔离版本落在版本目录里，其余落在 .minecraft。</summary>
+    private string? ResolveContentDirectory(VersionSummary target, string folder)
+    {
         var versionDirectory = Path.GetDirectoryName(target.JsonPath) ?? string.Empty;
         if (string.IsNullOrEmpty(versionDirectory)) return null;
 
@@ -999,13 +1068,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _settings.DefaultIsolation).IsIsolated;
 
         var gameDirectory = isolated ? versionDirectory : MinecraftDirectory;
-        var contentFolder = type switch
-        {
-            ModProjectType.ResourcePack => "resourcepacks",
-            ModProjectType.Shader => "shaderpacks",
-            _ => "mods",
-        };
-        return Path.Combine(gameDirectory, contentFolder);
+        return Path.Combine(gameDirectory, folder);
     }
 
     /// <summary>

@@ -401,6 +401,13 @@ public partial class MainViewModel
     /// <summary>选中一行：Iris 版本或 OptiFine 版本，二者互斥。</summary>
     private void SelectShaderVersion(LoaderVersionItemViewModel item)
     {
+        // 再点一次已选中的光影行即取消。
+        if (item.IsSelected)
+        {
+            ClearShaderSelection();
+            return;
+        }
+
         _selectingShaderRow = true;
         try
         {
@@ -454,6 +461,52 @@ public partial class MainViewModel
             _ = ResolveIrisPlanAsync(iris);
 
         RefreshDefaultVersionName();
+        NotifyShaderStateChanged();
+    }
+
+    /// <summary>
+    /// 取消光影选择；如果是光影联动选上的加载器（用户没改过），一并取消。
+    /// </summary>
+    private void ClearShaderSelection()
+    {
+        var impliedLoaderKey = _selectedIrisGroupKey switch
+        {
+            "iris-fabric" => "fabric",
+            "iris-neoforge" => "neoforge",
+            _ => null,
+        };
+
+        var dropLoader = impliedLoaderKey is not null &&
+                         (string.Equals(_autoSelectedLoaderKey, impliedLoaderKey, StringComparison.OrdinalIgnoreCase) ||
+                          string.Equals(_pendingLoaderKey, impliedLoaderKey, StringComparison.OrdinalIgnoreCase));
+
+        _selectingShaderRow = true;
+        try
+        {
+            foreach (var group in ShaderGroups)
+            {
+                group.SelectedVersionText = null;
+
+                foreach (var version in group.Versions)
+                    version.IsSelected = false;
+            }
+
+            _selectedIrisEntry = null;
+            _selectedIrisGroupKey = null;
+            _irisPlan = null;
+            _pendingLoaderKey = null;
+            _pendingFabricApi = false;
+            CancelIrisPlan();
+            SetSelectedOptiFineVersion(null);
+        }
+        finally
+        {
+            _selectingShaderRow = false;
+        }
+
+        if (dropLoader) ClearLoaderSelection();
+
+        RefreshCrossLoaderFilter();
         NotifyShaderStateChanged();
     }
 

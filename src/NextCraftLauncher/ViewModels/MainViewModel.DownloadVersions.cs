@@ -40,6 +40,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>自动选中 Fabric 后，连同 Fabric API 一起选上。</summary>
     private bool _pendingFabricApi;
 
+    /// <summary>由光影联动选上的加载器；用户改手动选择时清空，取消光影时据此一并取消。</summary>
+    private string? _autoSelectedLoaderKey;
+
     [RelayCommand]
     private async Task LoadRemoteVersionsAsync()
     {
@@ -497,12 +500,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>把某个加载器版本设为唯一选择（手动点击与光影联动共用）。</summary>
-    private void SelectLoaderVersionCore(LoaderVersionItemViewModel item, bool autoSelectFabricApi = false)
+    private void SelectLoaderVersionCore(LoaderVersionItemViewModel item, bool autoSelected = false)
     {
         var wasFabricApiVisible = IsFabricApiGroupVisible;
 
         _pendingLoaderKey = null;
-        _pendingFabricApi = autoSelectFabricApi;
+        _pendingFabricApi = autoSelected &&
+                            string.Equals(item.LoaderKey, "fabric", StringComparison.OrdinalIgnoreCase);
+        _autoSelectedLoaderKey = autoSelected ? item.LoaderKey : null;
 
         _selectedLoaderKey = item.LoaderKey;
         _selectedLoaderVersion = item.Version;
@@ -534,6 +539,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _pendingLoaderKey = null;
         _pendingFabricApi = false;
+        _autoSelectedLoaderKey = null;
 
         _selectedLoaderKey = null;
         _selectedLoaderVersion = null;
@@ -591,9 +597,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             if (group is not null && PickAutoVersion(group.Versions) is { } version)
             {
-                SelectLoaderVersionCore(
-                    version,
-                    autoSelectFabricApi: string.Equals(loaderKey, "fabric", StringComparison.OrdinalIgnoreCase));
+                SelectLoaderVersionCore(version, autoSelected: true);
                 return;
             }
         }

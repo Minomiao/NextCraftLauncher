@@ -164,13 +164,16 @@ public static class ModpackInstaller
         var completed = 0;
         using var gate = new SemaphoreSlim(Math.Min(MaxConcurrentFiles, Math.Max(1, files.Count)));
 
-        var tasks = files.Select(async file =>
-        {
-            await gate.WaitAsync(cancellationToken);
-            try
+        var tasks = files
+            // 大文件先下：它们最耗连接，先占住预算，避免最后才开导致拖尾。
+            .OrderByDescending(file => file.Size)
+            .Select(async file =>
             {
-                var target = ResolvePath(versionDirectory, file.Path)
-                             ?? throw new InvalidDataException($"整合包文件路径不合法：{file.Path}");
+                await gate.WaitAsync(cancellationToken);
+                try
+                {
+                    var target = ResolvePath(versionDirectory, file.Path)
+                                 ?? throw new InvalidDataException($"整合包文件路径不合法：{file.Path}");
 
                 var urls = file.DownloadUrls
                     .SelectMany(ModDownloadUrlResolver.Build)

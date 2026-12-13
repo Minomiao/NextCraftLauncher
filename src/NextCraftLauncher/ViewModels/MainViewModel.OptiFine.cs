@@ -109,6 +109,13 @@ public partial class MainViewModel
 
     private void SetSelectedOptiFineVersion(OptiFineVersionItemViewModel? value)
     {
+        // OptiFine 不需要预先选定加载器，之前登记的自动选择作废。
+        if (value is not null)
+        {
+            _pendingLoaderKey = null;
+            _pendingFabricApi = false;
+        }
+
         _updatingOptiFineSelection = true;
         try
         {

@@ -357,6 +357,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     : "无可用版本";
 
         UpdateLoaderGroupRows(group, changed);
+
+        // 光影页先选时登记的加载器 / Fabric API 选择，等这份列表到位才能落。
+        TryApplyPendingSelections();
     }
 
     /// <summary>Forge 分组只显示与当前选中 OptiFine 兼容的版本。</summary>

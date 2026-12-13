@@ -34,6 +34,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, LoaderVersionResult> _loaderResults =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>光影页先选了 Iris 时，等加载器列表到位后要自动选中的加载器。</summary>
+    private string? _pendingLoaderKey;
+
+    /// <summary>自动选中 Fabric 后，连同 Fabric API 一起选上。</summary>
+    private bool _pendingFabricApi;
+
     [RelayCommand]
     private async Task LoadRemoteVersionsAsync()
     {
@@ -245,6 +251,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         RefreshDefaultVersionName();
         NotifyPrimaryDownloadChanged();
         _ = LoadShaderVersionsAsync();
+
+        // 之前选好的光影可能已经和加载器对不上（例如手动取消了加载器），回到本页时补一次。
+        SyncLoaderWithShader();
     }
 
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
@@ -484,7 +493,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        SelectLoaderVersionCore(item);
+    }
+
+    /// <summary>把某个加载器版本设为唯一选择（手动点击与光影联动共用）。</summary>
+    private void SelectLoaderVersionCore(LoaderVersionItemViewModel item, bool autoSelectFabricApi = false)
+    {
         var wasFabricApiVisible = IsFabricApiGroupVisible;
+
+        _pendingLoaderKey = null;
+        _pendingFabricApi = autoSelectFabricApi;
 
         _selectedLoaderKey = item.LoaderKey;
         _selectedLoaderVersion = item.Version;
@@ -514,6 +532,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var wasFabricApiVisible = IsFabricApiGroupVisible;
 
+        _pendingLoaderKey = null;
+        _pendingFabricApi = false;
+
         _selectedLoaderKey = null;
         _selectedLoaderVersion = null;
 
@@ -533,6 +554,63 @@ public partial class MainViewModel : ObservableObject, IDisposable
         else
             RefreshLoaderGroupHeaders();
     }
+
+    /// <summary>
+    /// 光影页先选了 Iris：按它要求的加载器自动选中一个版本，
+    /// 列表还没加载完就登记成待办，等列表到位再落。
+    /// </summary>
+    private void SyncLoaderWithShader()
+    {
+        var loaderKey = _selectedIrisGroupKey switch
+        {
+            "iris-fabric" => "fabric",
+            "iris-neoforge" => "neoforge",
+            _ => null,
+        };
+
+        if (loaderKey is null ||
+            string.Equals(_selectedLoaderKey, loaderKey, StringComparison.OrdinalIgnoreCase))
+        {
+            _pendingLoaderKey = null;
+            _pendingFabricApi = false;
+            return;
+        }
+
+        _pendingLoaderKey = loaderKey;
+        _pendingFabricApi = false;
+        TryApplyPendingSelections();
+    }
+
+    /// <summary>列表到位后，把登记过的自动选择落地。</summary>
+    private void TryApplyPendingSelections()
+    {
+        if (_pendingLoaderKey is { } loaderKey)
+        {
+            var group = LoaderGroups.FirstOrDefault(candidate =>
+                string.Equals(candidate.Key, loaderKey, StringComparison.OrdinalIgnoreCase));
+
+            if (group is not null && PickAutoVersion(group.Versions) is { } version)
+            {
+                SelectLoaderVersionCore(
+                    version,
+                    autoSelectFabricApi: string.Equals(loaderKey, "fabric", StringComparison.OrdinalIgnoreCase));
+                return;
+            }
+        }
+
+        if (_pendingFabricApi && PickAutoVersion(FabricApiGroup.Versions) is { } api)
+        {
+            _pendingFabricApi = false;
+            if (!api.IsSelected) SelectFabricApiVersion(api);
+        }
+    }
+
+    /// <summary>自动选择顺序：推荐 → 最新 → 列表第一项。</summary>
+    private static LoaderVersionItemViewModel? PickAutoVersion(
+        IReadOnlyList<LoaderVersionItemViewModel> versions)
+        => versions.FirstOrDefault(version => string.Equals(version.Tag, "推荐", StringComparison.Ordinal))
+           ?? versions.FirstOrDefault(version => string.Equals(version.Tag, "最新", StringComparison.Ordinal))
+           ?? versions.FirstOrDefault();
 
     /// <summary>重画所有分组的标题行（已选版本可能已变化）。</summary>
     private void RefreshLoaderGroupHeaders()
@@ -575,6 +653,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ClearFabricApiSelection();
 
         RebuildLoaderVersionRows();
+        TryApplyPendingSelections();
     }
 
     /// <summary>展开 Fabric API 分组；同一游戏版本只请求一次。</summary>

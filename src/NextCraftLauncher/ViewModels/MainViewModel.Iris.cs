@@ -177,6 +177,8 @@ public partial class MainViewModel
         _selectedIrisEntry = null;
         _selectedIrisGroupKey = null;
         _irisPlan = null;
+        _pendingLoaderKey = null;
+        _pendingFabricApi = false;
         IsShaderLoading = false;
 
         ClearOptiFineState();
@@ -442,6 +444,9 @@ public partial class MainViewModel
         {
             _selectingShaderRow = false;
         }
+
+        // 先选光影时加载器由光影决定；列表还没就绪就先登记，等到了再选。
+        SyncLoaderWithShader();
 
         RefreshCrossLoaderFilter();
 

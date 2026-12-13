@@ -23,6 +23,15 @@ namespace NextCraftLauncher.Download;
 public sealed class DownloadClient : IDisposable
 {
     private const int MaxAttempts = 3;
+
+    /// <summary>
+    /// 被限流（429 / 503）时额外的重试次数。BMCLAPI 在并发下载打满配额后
+    /// 会把后续请求全挡回来，但窗口往往只有十几秒，等一等就能过去。
+    /// </summary>
+    private const int ThrottleExtraAttempts = 3;
+
+    /// <summary>限流退避的基准间隔，按次数线性递增（3s、6s、9s）。</summary>
+    private static readonly TimeSpan ThrottleRetryDelay = TimeSpan.FromSeconds(3);
     private const int BufferSize = 81920;
 
     /// <summary>连续超过该时间没有收到任何数据，视为连接停滞。</summary>
@@ -273,8 +282,14 @@ public sealed class DownloadClient : IDisposable
         var failures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Exception? lastError = null;
 
-        for (var round = 0; round < MaxAttempts; round++)
+        var attempts = 0;
+        var throttleAttempts = 0;
+
+        while (true)
         {
+            attempts++;
+            var throttled = false;
+
             foreach (var url in candidates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -292,12 +307,22 @@ public sealed class DownloadClient : IDisposable
                 {
                     lastError = exception;
                     failures[url] = RootMessage(exception);
+                    throttled |= IsThrottling(exception);
                     RecordFailure(url, exception);
                 }
             }
 
-            if (round < MaxAttempts - 1)
-                await Task.Delay(TimeSpan.FromMilliseconds(500 * (1 << round)), cancellationToken);
+            // 限流时多给几次机会，并且等得更久；普通失败仍沿用原来的快速重试。
+            if (throttled && throttleAttempts < ThrottleExtraAttempts)
+            {
+                throttleAttempts++;
+                await Task.Delay(ThrottleRetryDelay * throttleAttempts, cancellationToken);
+                continue;
+            }
+
+            if (attempts >= MaxAttempts) break;
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500 * attempts), cancellationToken);
         }
 
         // 故障记忆按「主机 + 首段路径」计数，属于启发式：一次网络抖动就可能把还能用的源拉黑，

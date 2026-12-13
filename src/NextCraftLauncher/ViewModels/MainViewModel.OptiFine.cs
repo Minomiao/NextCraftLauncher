@@ -149,35 +149,75 @@ public partial class MainViewModel
 
         try
         {
-            var all = await OptiFineCatalog.LoadAsync(_lifetime.Token);
+            // 1) 先用本地缓存（全版本一张表）填上，界面不用等网络。
+            if (OptiFineCatalog.TryReadCache(out var cached))
+            {
+                ApplyOptiFineCatalog(cached, minecraftVersion);
+                OptiFineStatus = "正在刷新 OptiFine 版本…";
+            }
+
+            // 2) 再联网刷新，结果写回缓存；列表没变化就不重建。
+            var all = await OptiFineCatalog.RefreshAsync(_lifetime.Token);
             if (!string.Equals(SelectedRemoteVersion?.Id, minecraftVersion, StringComparison.OrdinalIgnoreCase))
                 return;
 
-            var items = all
-                .Where(version => string.Equals(
-                    version.McVersion, minecraftVersion, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(version => version.IsPreview)
-                .ThenByDescending(version => version.Type + version.Patch, NaturalStringComparer.Instance)
-                .Select(version => new OptiFineVersionItemViewModel(version))
-                .ToList();
-
-            _allOptiFineVersions = items;
-            RefreshCrossLoaderFilter();
+            ApplyOptiFineCatalog(all, minecraftVersion);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception)
         {
+            LauncherLog.Warn($"获取 OptiFine 版本失败：{exception.Message}");
+
+            // 已经有缓存内容时继续用，只丢丢刷新结果。
+            if (_allOptiFineVersions.Count > 0) return;
+
             _optiFineLoadedVersion = null;
             OptiFineStatus = "获取 OptiFine 版本失败：" + exception.Message;
             UpdateOptiFineGroupRows(Array.Empty<OptiFineVersionItemViewModel>(), OptiFineStatus);
-            LauncherLog.Warn($"获取 OptiFine 版本失败：{exception.Message}");
         }
         finally
         {
             IsOptiFineLoading = false;
         }
+    }
+
+    /// <summary>把一份 OptiFine 版本表按当前游戏版本筛出来套到界面上；内容没变时跳过重建。</summary>
+    private void ApplyOptiFineCatalog(IReadOnlyList<OptiFineVersion> all, string minecraftVersion)
+    {
+        var items = all
+            .Where(version => string.Equals(
+                version.McVersion, minecraftVersion, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(version => version.IsPreview)
+            .ThenByDescending(version => version.Type + version.Patch, NaturalStringComparer.Instance)
+            .Select(version => new OptiFineVersionItemViewModel(version))
+            .ToList();
+
+        if (SameOptiFineVersions(items, _allOptiFineVersions)) return;
+
+        _allOptiFineVersions = items;
+        RefreshCrossLoaderFilter();
+    }
+
+    private static bool SameOptiFineVersions(
+        IReadOnlyList<OptiFineVersionItemViewModel> incoming,
+        IReadOnlyList<OptiFineVersionItemViewModel> current)
+    {
+        if (incoming.Count != current.Count) return false;
+
+        for (var index = 0; index < incoming.Count; index++)
+        {
+            if (!string.Equals(
+                    incoming[index].Version.InstanceName,
+                    current[index].Version.InstanceName,
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>根据加载器页的选择重建 OptiFine 列表：Forge 只保留兼容版本，Fabric / NeoForge 直接不可用。</summary>

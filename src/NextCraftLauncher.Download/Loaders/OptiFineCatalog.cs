@@ -54,13 +54,9 @@ public static class OptiFineCatalog
     {
         if (TryReadCache(out var cached)) return cached;
 
-        byte[] bytes;
         try
         {
-            bytes = await DownloadClient.Shared.DownloadBytesAutoAsync(
-                new[] { VersionListUrl },
-                DownloadMirror.Official,
-                cancellationToken: cancellationToken);
+            return await RefreshAsync(cancellationToken);
         }
         catch (Exception exception)
         {
@@ -68,11 +64,23 @@ public static class OptiFineCatalog
             if (TryReadCache(out cached, ignoreFreshness: true)) return cached;
             throw new InvalidOperationException($"获取 OptiFine 版本列表失败：{exception.Message}", exception);
         }
+    }
+
+    /// <summary>无视缓存直接联网刷新，成功时写回缓存。</summary>
+    public static async Task<IReadOnlyList<OptiFineVersion>> RefreshAsync(CancellationToken cancellationToken)
+    {
+        var bytes = await DownloadClient.Shared.DownloadBytesAutoAsync(
+            new[] { VersionListUrl },
+            DownloadMirror.Official,
+            cancellationToken: cancellationToken);
 
         var versions = Parse(bytes);
         TryWriteCache(bytes);
         return versions;
     }
+
+    /// <summary>本地缓存是否仍然新鲜（24 小时内）。</summary>
+    public static bool HasFreshCache => TryReadCache(out _);
 
     private static List<OptiFineVersion> Parse(byte[] bytes)
     {
@@ -107,7 +115,7 @@ public static class OptiFineCatalog
             ? value.GetString()
             : null;
 
-    private static bool TryReadCache(out IReadOnlyList<OptiFineVersion> versions, bool ignoreFreshness = false)
+    public static bool TryReadCache(out IReadOnlyList<OptiFineVersion> versions, bool ignoreFreshness = false)
     {
         versions = Array.Empty<OptiFineVersion>();
 

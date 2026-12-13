@@ -265,6 +265,17 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>读取光影版本缓存；文件读取与反序列化都在线程池完成。</summary>
+    private static Task<(IReadOnlyList<IrisVersionEntry>? Entries, DateTimeOffset UpdatedAt)> LoadCachedShaderVersionsAsync(
+        string groupKey,
+        string minecraftVersion,
+        CancellationToken cancellationToken)
+        => Task.Run<(IReadOnlyList<IrisVersionEntry>?, DateTimeOffset)>(() =>
+            ShaderVersionStore.TryLoad(groupKey, minecraftVersion, out var entries, out var updatedAt)
+                ? (entries, updatedAt)
+                : (null, default),
+            cancellationToken);
+
     private async Task LoadIrisGroupAsync(
         LoaderVersionGroupViewModel group,
         string minecraftVersion,
@@ -277,6 +288,17 @@ public partial class MainViewModel
 
         try
         {
+            // 1) 先用本地缓存秒开：光影页不必每次等 Modrinth 返回。
+            var cached = await LoadCachedShaderVersionsAsync(group.Key, minecraftVersion, cancellationToken);
+            if (cached.Entries is { } cachedEntries && ShaderVersionStore.IsFresh(cached.UpdatedAt))
+            {
+                if (generation != _shaderGeneration) return;
+
+                _irisEntries[group.Key] = cachedEntries;
+                ApplyIrisGroupEntries(group, cachedEntries);
+            }
+
+            // 2) 无论有没有缓存都继续联网刷新（15 分钟内的重复请求由 IrisCatalog 内存缓存拦下）。
             var entries = await IrisCatalog.GetVersionsAsync(
                 minecraftVersion, loader, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -285,6 +307,10 @@ public partial class MainViewModel
 
             _irisEntries[group.Key] = entries;
             ApplyIrisGroupEntries(group, entries);
+
+            await Task.Run(
+                () => ShaderVersionStore.Save(group.Key, minecraftVersion, entries),
+                cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -294,9 +320,20 @@ public partial class MainViewModel
             if (generation != _shaderGeneration) return;
 
             group.IsLoading = false;
-            group.IsAvailable = false;
             group.ErrorText = exception.Message;
-            group.StatusText = "获取失败";
+
+            if (group.Versions.Count > 0)
+            {
+                // 缓存已经填过列表时保留内容，只提示本次刷新失败。
+                group.IsAvailable = true;
+                group.StatusText = $"{group.Versions.Count} 个版本";
+            }
+            else
+            {
+                group.IsAvailable = false;
+                group.StatusText = "获取失败";
+            }
+
             RebuildShaderVersionRows();
             NotifyShaderStateChanged();
             LauncherLog.Warn($"获取 {group.DisplayName} 版本失败：{exception.Message}");

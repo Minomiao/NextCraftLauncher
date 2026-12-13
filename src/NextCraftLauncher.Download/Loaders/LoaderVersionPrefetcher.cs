@@ -1,4 +1,5 @@
 using NextCraftLauncher.Core.Logging;
+using NextCraftLauncher.Core.Minecraft;
 using NextCraftLauncher.Core.Settings;
 using NextCraftLauncher.Download.Minecraft;
 
@@ -6,7 +7,8 @@ namespace NextCraftLauncher.Download.Loaders;
 
 /// <summary>
 /// 后台预取核心：启动后慢慢遍历游戏版本，逐个获取 Forge / Fabric / NeoForge
-/// 的加载器版本列表，并写入 <see cref="LoaderVersionStore"/>。
+/// 的加载器版本列表，并写入 <see cref="LoaderVersionStore"/>；
+/// 同时预热 OptiFine 与最近几个版本的 Iris 列表（<see cref="ShaderVersionStore"/>）。
 /// </summary>
 /// <remarks>
 /// 设计要点：
@@ -22,6 +24,9 @@ public sealed class LoaderVersionPrefetcher
 
     private const int MinDelayMilliseconds = 350;
     private const int MaxDelayMilliseconds = 900;
+
+    /// <summary>Iris 列表按游戏版本各一份，只预热最新的若干个正式版，避免给 Modrinth 压力。</summary>
+    private const int ShaderPrefetchVersions = 24;
 
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ManifestCacheFreshness = TimeSpan.FromMinutes(10);
@@ -61,6 +66,7 @@ public sealed class LoaderVersionPrefetcher
     private async Task RunPassAsync(CancellationToken cancellationToken)
     {
         LoaderVersionStore.PruneExpired();
+        ShaderVersionStore.PruneExpired();
         PrismLoaderIndex.CleanupLegacyCaches();
 
         LauncherLog.Info("后台预取：开始扫描");
@@ -96,6 +102,8 @@ public sealed class LoaderVersionPrefetcher
 
         if (manifest is null) return;
 
+        await PrefetchShadersAsync(manifest, cancellationToken);
+
         foreach (var version in OrderForPrefetch(manifest.Versions))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -106,6 +114,80 @@ public sealed class LoaderVersionPrefetcher
             await WaitWhileBusyAsync(cancellationToken);
 
             await PrefetchVersionAsync(version.Id, cancellationToken);
+
+            await Task.Delay(
+                Random.Shared.Next(MinDelayMilliseconds, MaxDelayMilliseconds + 1),
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// 预热光影：OptiFine 全版本一张表，一次请求就够；
+    /// Iris 每个游戏版本一份列表，只预热最新的几个正式版，其余在打开光影页时缓存。
+    /// </summary>
+    private async Task PrefetchShadersAsync(
+        MinecraftVersionManifestResult manifest,
+        CancellationToken cancellationToken)
+    {
+        if (!OptiFineCatalog.HasFreshCache)
+        {
+            try
+            {
+                await OptiFineCatalog.RefreshAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                LauncherLog.Warn($"后台预取：OptiFine 版本列表失败（{exception.Message}）");
+            }
+        }
+
+        var versions = OrderForPrefetch(manifest.Versions)
+            .Where(version => IsType(version, "release"))
+            .Take(ShaderPrefetchVersions);
+
+        foreach (var version in versions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Iris 的原生 NeoForge 构建从 1.21 开始提供。
+            var groups = MinecraftVersionOrder.Compare(version.Id, "1.21") >= 0
+                ? new[] { "iris-fabric", "iris-neoforge" }
+                : new[] { "iris-fabric" };
+
+            foreach (var groupKey in groups)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (ShaderVersionStore.TryLoad(groupKey, version.Id, out _, out var updatedAt) &&
+                    ShaderVersionStore.IsFresh(updatedAt))
+                {
+                    continue;
+                }
+
+                await WaitWhileBusyAsync(cancellationToken);
+
+                try
+                {
+                    var loader = string.Equals(groupKey, "iris-neoforge", StringComparison.Ordinal)
+                        ? "neoforge"
+                        : "fabric";
+
+                    var entries = await IrisCatalog.GetVersionsAsync(version.Id, loader, cancellationToken);
+                    ShaderVersionStore.Save(groupKey, version.Id, entries);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    LauncherLog.Warn($"后台预取：{groupKey} {version.Id} 失败（{exception.Message}）");
+                }
+            }
 
             await Task.Delay(
                 Random.Shared.Next(MinDelayMilliseconds, MaxDelayMilliseconds + 1),

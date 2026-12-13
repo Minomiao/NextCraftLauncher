@@ -393,6 +393,7 @@
 
                             <!-- 光影加载器：与加载器页同构的分组 + 版本行 -->
                             <ListBox Grid.Row="2"
+                                     x:Name="ShaderVersionsList"
                                      Classes="versionList enterRight"
                                      ItemsSource="{Binding ShaderVersionRows}"
                                      ItemTemplate="{StaticResource LoaderVersionRowTemplate}"

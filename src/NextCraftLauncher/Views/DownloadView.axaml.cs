@@ -135,7 +135,9 @@ public partial class DownloadView : UserControl
         ItemsControl? target = viewModel.CurrentDownloadSection switch
         {
             DownloadSection.Versions => viewModel.IsRemoteVersionDetailOpen
-                ? LoaderVersionsList
+                ? viewModel.IsVersionDetailShaderTabSelected
+                    ? ShaderVersionsList
+                    : LoaderVersionsList
                 : RemoteVersionsList,
             DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders => viewModel.IsModDetailOpen
                 ? ModVersionList

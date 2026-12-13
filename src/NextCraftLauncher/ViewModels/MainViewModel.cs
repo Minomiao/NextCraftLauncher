@@ -1160,6 +1160,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanDownloadJava));
         OnPropertyChanged(nameof(CanManageSelectedVersion));
         OnPropertyChanged(nameof(CanDownloadSelected));
+        OnPropertyChanged(nameof(CanPrimaryDownload));
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -1169,6 +1170,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanDownloadSelectedVersion));
         OnPropertyChanged(nameof(CanManageSelectedVersion));
         OnPropertyChanged(nameof(CanDownloadSelected));
+        OnPropertyChanged(nameof(CanPrimaryDownload));
     }
     public void Dispose()
     {

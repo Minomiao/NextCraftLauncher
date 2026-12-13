@@ -66,9 +66,7 @@ public partial class MainViewModel
     }
 
     public bool CanInstallIris =>
-        !IsShaderLoading &&
         _selectedIrisEntry is not null &&
-        _irisPlan is not null &&
         _selectedIrisGroupKey is not null &&
         !string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase) &&
         (string.Equals(_selectedIrisGroupKey, "iris-fabric", StringComparison.Ordinal)
@@ -672,7 +670,6 @@ public partial class MainViewModel
         if (SelectedRemoteVersion is not { } item ||
             _selectedIrisEntry is not { } iris ||
             _selectedIrisGroupKey is not { } groupKey ||
-            _irisPlan is not { } plan ||
             IsBusy || IsLaunching)
         {
             return;
@@ -697,6 +694,14 @@ public partial class MainViewModel
         {
             ShowNotice("无法安装", $"版本 “{instanceName}” 已存在。");
             return;
+        }
+
+        // 前置计划可能还没解析完（或者当时网络忙解析失败），安装前补一次。
+        var plan = _irisPlan;
+        if (plan is null)
+        {
+            plan = await ResolveIrisPlanForInstallAsync(iris, item.Id, loader);
+            if (plan is null) return;
         }
 
         var task = TryCreateTask(instanceName, DownloadTaskKind.Version, item.Id);
@@ -936,6 +941,39 @@ public partial class MainViewModel
         finally
         {
             creepTimer.Stop();
+        }
+    }
+
+    /// <summary>安装前补齐 Iris 前置计划：页面打开时那次解析可能失败或被取消。</summary>
+    private async Task<IrisInstallPlan?> ResolveIrisPlanForInstallAsync(
+        IrisVersionEntry entry,
+        string minecraftVersion,
+        string loader)
+    {
+        Status = "正在解析 Iris 前置…";
+
+        try
+        {
+            var plan = await IrisCatalog.ResolveAsync(entry, minecraftVersion, loader, _lifetime.Token);
+
+            if (plan is null)
+            {
+                ShowNotice("无法安装", "无法解析 Iris 的前置 Mod，请稍后重试。");
+                return null;
+            }
+
+            _irisPlan = plan;
+            NotifyShaderStateChanged();
+            return plan;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception exception)
+        {
+            ShowNotice("无法安装", "获取 Iris 前置失败：" + exception.Message);
+            return null;
         }
     }
 

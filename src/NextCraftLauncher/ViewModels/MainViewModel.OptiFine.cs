@@ -52,7 +52,6 @@ public partial class MainViewModel
 
     public bool CanInstallOptiFine =>
         SelectedOptiFineVersion is not null &&
-        !IsOptiFineLoading &&
         VersionNaming.Normalize(VersionName).Length > 0;
 
     public string OptiFineSelectionSummary => SelectedOptiFineVersion?.DisplayName ?? string.Empty;

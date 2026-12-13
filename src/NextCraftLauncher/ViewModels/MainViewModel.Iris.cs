@@ -93,8 +93,11 @@ public partial class MainViewModel
     public bool HasShaderSelection =>
         _selectedIrisEntry is not null || SelectedOptiFineVersion is not null;
 
-    /// <summary>主按钮与默认版本名走光影流程：切到光影页，或当前已经选了光影。</summary>
-    private bool DrivesShaderAction => IsVersionDetailShaderTabSelected || HasShaderSelection;
+    /// <summary>
+    /// 主按钮与默认版本名是否走光影流程：只看是否选了光影，不看当前在哪一页。
+    /// 没选光影时退回加载器 / 原版下载，两个分页共用同一个按钮不会互相冲突。
+    /// </summary>
+    private bool DrivesShaderAction => HasShaderSelection;
 
     public ICommand PrimaryDownloadCommand =>
         DrivesShaderAction ? InstallShaderCommand : DownloadSelectedCommand;

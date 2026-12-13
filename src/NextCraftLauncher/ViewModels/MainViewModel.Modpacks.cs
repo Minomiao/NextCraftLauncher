@@ -21,6 +21,7 @@ public partial class MainViewModel
     // 整合包安装的进度节流：阶段切换一定刷新，其它按时间合并。
     private ModpackInstallStage _modpackStage = ModpackInstallStage.ReadingIndex;
     private long _modpackLastTicks;
+    private long _modpackLastBytes;
 
     /// <summary>
     /// 安装整合包：下载并解析 .mrpack，按包内声明的版本 / 加载器造一个隔离的新版本，
@@ -39,6 +40,7 @@ public partial class MainViewModel
 
         AddModpackSteps(task);
         _modpackStage = ModpackInstallStage.ReadingIndex;
+        _modpackLastBytes = 0;
         ApplyModpackStage(task, ModpackInstallStage.ReadingIndex);
         task.StatusText = "正在下载整合包…";
 
@@ -59,7 +61,7 @@ public partial class MainViewModel
                     task.StatusText = $"正在下载整合包 {percent:0}%";
 
                 if (report.BytesReceived > 0)
-                    task.SpeedMeter.Feed(report.BytesReceived);
+                    task.FeedSpeed(report.BytesReceived);
 
                 NotifyDownloadStats();
             });
@@ -76,6 +78,10 @@ public partial class MainViewModel
                 task.Token);
 
             var index = await Task.Run(() => ModpackIndexReader.Read(packPath), task.Token);
+
+            // 整合包本体下完，重新计量后面的阶段。
+            task.ResetSpeed();
+            _modpackLastBytes = 0;
 
             if (index.Loader is { } loader && loader is not ("fabric" or "forge" or "neoforge"))
                 throw new InvalidOperationException($"该整合包需要 {loader}，暂不支持安装。");
@@ -277,11 +283,23 @@ public partial class MainViewModel
         if (stageChanged)
         {
             _modpackStage = report.Stage;
+            _modpackLastBytes = 0;
             ApplyModpackStage(task, report.Stage);
         }
 
-        if (report.BytesDownloaded is long bytes && bytes > 0)
-            task.SpeedMeter.Feed(bytes);
+        if (report.Stage == ModpackInstallStage.Files)
+        {
+            // 文件阶段用所有文件的累计字节，进度和速度都按真实下载量走。
+            if (report.CompletedBytes > 0)
+                task.FeedSpeed(report.CompletedBytes);
+        }
+        else if (report.BytesDownloaded is long bytes && bytes > 0)
+        {
+            // 加载器阶段的字节按阶段重置，倒退时重新计量。
+            if (bytes < _modpackLastBytes) task.ResetSpeed();
+            task.FeedSpeed(bytes);
+            _modpackLastBytes = bytes;
+        }
 
         task.IsIndeterminate = report.Stage == ModpackInstallStage.Loader && report.Percent is null;
 
@@ -293,9 +311,7 @@ public partial class MainViewModel
             ModpackInstallStage.Loader => string.IsNullOrWhiteSpace(report.Text)
                 ? "正在安装加载器…"
                 : report.Text,
-            ModpackInstallStage.Files => report.TotalFiles > 0
-                ? $"正在下载内容 {report.CompletedFiles}/{report.TotalFiles}…"
-                : "正在下载内容…",
+            ModpackInstallStage.Files => FilesStatusText(report, task),
             ModpackInstallStage.Overrides => "正在解压覆盖文件…",
             _ => "正在写入配置…",
         };
@@ -316,6 +332,23 @@ public partial class MainViewModel
         }
 
         NotifyDownloadStats();
+    }
+
+    private static string FilesStatusText(ModpackInstallProgress report, DownloadTaskViewModel task)
+    {
+        var parts = new List<string>();
+
+        parts.Add(report.TotalFiles > 0
+            ? $"正在下载内容 {report.CompletedFiles}/{report.TotalFiles}"
+            : "正在下载内容");
+
+        if (report.TotalBytes > 0)
+            parts.Add($"{report.CompletedBytes / 1048576.0:0.0} / {report.TotalBytes / 1048576.0:0.0} MB");
+
+        if (task.HasSpeed)
+            parts.Add(task.SpeedText);
+
+        return string.Join(" · ", parts);
     }
 
     private static void TryDeleteDirectory(string path)

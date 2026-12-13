@@ -429,7 +429,7 @@ public partial class MainViewModel
                 }
 
                 if (report.BytesDownloaded > 0)
-                    task.SpeedMeter.Feed(report.BytesDownloaded);
+                    task.FeedSpeed(report.BytesDownloaded);
 
                 if (now - lastVanillaTicks >= 100)
                 {
@@ -451,7 +451,7 @@ public partial class MainViewModel
                     task.Token),
                 task.Token);
 
-            task.SpeedMeter.Reset();
+            task.ResetSpeed();
             NotifyDownloadStats();
 
             var installerPath = await OptiFineInstaller.EnsureInstallerAsync(
@@ -465,7 +465,7 @@ public partial class MainViewModel
                     }
 
                     if (report.BytesDownloaded is long bytes)
-                        task.SpeedMeter.Feed(bytes);
+                        task.FeedSpeed(bytes);
 
                     task.StatusText = report.Text;
                     Status = report.Text;
@@ -521,11 +521,11 @@ public partial class MainViewModel
                 else
                 {
                     installerRunning = true;
-                    task.SpeedMeter.Reset();
+                    task.ResetSpeed();
                 }
 
                 if (report.BytesDownloaded is long bytes)
-                    task.SpeedMeter.Feed(bytes);
+                    task.FeedSpeed(bytes);
 
                 task.IsIndeterminate = false;
                 task.StatusText = report.Text;

@@ -254,7 +254,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 var percent = report.Percent is double value ? $"（{value:0}%）" : string.Empty;
                 var megabytes = report.BytesDownloaded / 1024.0 / 1024.0;
-                var speed = task.SpeedMeter.Feed(report.BytesDownloaded);
+                var speed = task.FeedSpeed(report.BytesDownloaded);
                 var speedText = speed.Length > 0 ? $"，{speed}" : string.Empty;
                 task.Percent = report.Percent ?? 0;
                 task.StatusText = $"{report.CompletedFiles}/{report.TotalFiles} 个文件，{megabytes:0.0} MB{speedText}";

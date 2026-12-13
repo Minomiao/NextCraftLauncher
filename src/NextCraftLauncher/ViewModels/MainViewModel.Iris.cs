@@ -753,7 +753,7 @@ public partial class MainViewModel
                 }
 
                 if (report.BytesDownloaded > 0)
-                    task.SpeedMeter.Feed(report.BytesDownloaded);
+                    task.FeedSpeed(report.BytesDownloaded);
 
                 if (now - lastVanillaTicks >= 100)
                 {
@@ -779,7 +779,7 @@ public partial class MainViewModel
                     task.Token),
                 task.Token);
 
-            task.SpeedMeter.Reset();
+            task.ResetSpeed();
             NotifyDownloadStats();
 
             task.StatusText = $"正在获取 {loaderName} 版本...";
@@ -836,9 +836,9 @@ public partial class MainViewModel
 
                 if (report.BytesDownloaded is long bytes)
                 {
-                    if (bytes < lastInstallBytes) task.SpeedMeter.Reset();
+                    if (bytes < lastInstallBytes) task.ResetSpeed();
                     lastInstallBytes = bytes;
-                    task.SpeedMeter.Feed(bytes);
+                    task.FeedSpeed(bytes);
                 }
 
                 if (report.Percent is double percent)
@@ -850,7 +850,7 @@ public partial class MainViewModel
                 else
                 {
                     installerRunning = true;
-                    task.SpeedMeter.Reset();
+                    task.ResetSpeed();
                 }
 
                 task.IsIndeterminate = false;

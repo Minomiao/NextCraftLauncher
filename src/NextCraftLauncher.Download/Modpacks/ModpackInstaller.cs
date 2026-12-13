@@ -26,7 +26,9 @@ public sealed record ModpackInstallProgress(
     int CompletedFiles = 0,
     int TotalFiles = 0,
     double? Percent = null,
-    long? BytesDownloaded = null);
+    long? BytesDownloaded = null,
+    long CompletedBytes = 0,
+    long TotalBytes = 0);
 
 public sealed class ModpackInstallOptions
 {
@@ -71,7 +73,9 @@ public static class ModpackInstaller
                 report.CompletedFiles,
                 report.TotalFiles,
                 report.Percent,
-                report.BytesDownloaded)));
+                report.BytesDownloaded,
+                report.BytesDownloaded,
+                report.TotalBytes ?? 0)));
 
         await MinecraftVersionDownloader.DownloadAsync(
             minecraftDirectory,
@@ -161,25 +165,28 @@ public static class ModpackInstaller
 
         Directory.CreateDirectory(versionDirectory);
 
+        var totalBytes = files.Sum(file => file.Size);
+        var received = new long[files.Count];
         var completed = 0;
         using var gate = new SemaphoreSlim(Math.Min(MaxConcurrentFiles, Math.Max(1, files.Count)));
 
-        var tasks = files
-            // 大文件先下：它们最耗连接，先占住预算，避免最后才开导致拖尾。
-            .OrderByDescending(file => file.Size)
-            .Select(async file =>
+        // 大文件先下：它们最耗连接，先占住预算，避免最后才开导致拖尾。
+        var ordered = files.OrderByDescending(file => file.Size).ToList();
+
+        var tasks = ordered.Select(async (file, index) =>
+        {
+            await gate.WaitAsync(cancellationToken);
+            try
             {
-                await gate.WaitAsync(cancellationToken);
-                try
-                {
-                    var target = ResolvePath(versionDirectory, file.Path)
-                                 ?? throw new InvalidDataException($"整合包文件路径不合法：{file.Path}");
+                var target = ResolvePath(versionDirectory, file.Path)
+                             ?? throw new InvalidDataException($"整合包文件路径不合法：{file.Path}");
 
                 var urls = file.DownloadUrls
                     .SelectMany(ModDownloadUrlResolver.Build)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
+                var lastBytes = 0L;
                 var lastReportTicks = 0L;
                 var progress = new ActionProgress<DownloadProgress>(report =>
                 {
@@ -187,12 +194,22 @@ public static class ModpackInstaller
                     if (now - lastReportTicks < 100) return;
                     lastReportTicks = now;
 
+                    Interlocked.Exchange(ref received[index], report.BytesReceived);
+                    var delta = Math.Max(0, report.BytesReceived - lastBytes);
+                    lastBytes = report.BytesReceived;
+
+                    var sum = 0L;
+                    foreach (ref var value in received.AsSpan()) sum += value;
+
                     options.Progress?.Report(new ModpackInstallProgress(
                         ModpackInstallStage.Files,
                         Path.GetFileName(file.Path),
                         Volatile.Read(ref completed),
                         files.Count,
-                        BytesDownloaded: report.BytesReceived));
+                        Percent: totalBytes > 0 ? sum * 100.0 / totalBytes : null,
+                        BytesDownloaded: delta,
+                        CompletedBytes: sum,
+                        TotalBytes: totalBytes));
                 });
 
                 await DownloadClient.Shared.DownloadFileAsync(
@@ -205,12 +222,20 @@ public static class ModpackInstaller
                     DownloadTuningPresets.Content);
 
                 var done = Interlocked.Increment(ref completed);
+                var fileBytes = file.Size > 0 ? file.Size : Interlocked.Read(ref received[index]);
+                Interlocked.Exchange(ref received[index], fileBytes);
+
+                var sum = 0L;
+                foreach (ref var value in received.AsSpan()) sum += value;
+
                 options.Progress?.Report(new ModpackInstallProgress(
                     ModpackInstallStage.Files,
                     file.Path,
                     done,
                     files.Count,
-                    done * 100.0 / files.Count));
+                    Percent: totalBytes > 0 ? sum * 100.0 / totalBytes : null,
+                    CompletedBytes: sum,
+                    TotalBytes: totalBytes));
             }
             finally
             {

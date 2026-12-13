@@ -103,6 +103,13 @@ public partial class DownloadTaskViewModel : ObservableObject
 
     [ObservableProperty] private string _statusText = "正在准备…";
 
+    /// <summary>当前任务速度（如 3.42 MB/s）；为空时不显示。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSpeed))]
+    private string _speedText = string.Empty;
+
+    public bool HasSpeed => SpeedText.Length > 0;
+
     [ObservableProperty] private bool _isIndeterminate;
 
     [ObservableProperty] private int _completedFiles;
@@ -127,6 +134,20 @@ public partial class DownloadTaskViewModel : ObservableObject
         Steps.Add(step);
         OnPropertyChanged(nameof(HasSteps));
         return step;
+    }
+
+    /// <summary>传入累计字节数，更新速度并返回文本。</summary>
+    public string FeedSpeed(long bytes)
+    {
+        SpeedText = SpeedMeter.Feed(bytes);
+        return SpeedText;
+    }
+
+    /// <summary>清空测速（阶段切换、重新计量时用）。</summary>
+    public void ResetSpeed()
+    {
+        SpeedMeter.Reset();
+        SpeedText = string.Empty;
     }
 
     /// <summary>请求取消。任务结束时 CTS 会被释放，因此这里吞掉已释放的情况。</summary>

@@ -1058,7 +1058,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 var percent = report.Percent is double value ? $"（{value:0}%）" : string.Empty;
                 var megabytes = report.BytesDownloaded / 1024.0 / 1024.0;
-                var speed = task.SpeedMeter.Feed(report.BytesDownloaded);
+                var speed = task.FeedSpeed(report.BytesDownloaded);
                 var speedText = speed.Length > 0 ? $"，{speed}" : string.Empty;
 
                 // 并发下载时进度可能因文件完成顺序出现瞬时回落，进度条只允许前进。
@@ -1221,7 +1221,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 }
 
                 if (report.BytesDownloaded > 0)
-                    task.SpeedMeter.Feed(report.BytesDownloaded);
+                    task.FeedSpeed(report.BytesDownloaded);
 
                 task.CompletedFiles = report.CompletedFiles;
                 task.TotalFiles = report.TotalFiles;
@@ -1247,7 +1247,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 task.Token);
 
             // 原版文件下载结束后重新计量，安装器阶段的字节从 0 开始。
-            task.SpeedMeter.Reset();
+            task.ResetSpeed();
             NotifyDownloadStats();
 
             string? javaPath = null;
@@ -1303,9 +1303,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (report.BytesDownloaded is long bytes)
                 {
                     // 每个阶段重新从 0 开始计数，先重置测速，否则速度会一瞬显示 0。
-                    if (bytes < lastInstallBytes) task.SpeedMeter.Reset();
+                    if (bytes < lastInstallBytes) task.ResetSpeed();
                     lastInstallBytes = bytes;
-                    task.SpeedMeter.Feed(bytes);
+                    task.FeedSpeed(bytes);
                 }
 
                 if (report.Percent is double percent)
@@ -1318,7 +1318,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 {
                     // Forge / NeoForge 安装器不提供百分比，由定时器推进进度条。
                     installerRunning = true;
-                    task.SpeedMeter.Reset();
+                    task.ResetSpeed();
                 }
 
                 task.IsIndeterminate = false;

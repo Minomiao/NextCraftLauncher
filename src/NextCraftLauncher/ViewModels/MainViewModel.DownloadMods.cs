@@ -963,7 +963,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     task.Percent = Math.Min(percent, 99);
 
                 if (report.BytesReceived > 0)
-                    task.SpeedMeter.Feed(report.BytesReceived);
+                    task.FeedSpeed(report.BytesReceived);
 
                 task.StatusText = $"{report.BytesReceived / 1048576.0:0.0} MB";
                 NotifyDownloadStats();

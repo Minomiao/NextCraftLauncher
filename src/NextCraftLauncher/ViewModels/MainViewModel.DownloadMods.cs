@@ -123,8 +123,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>搜索时可选的原版版本；在打开 Mod 页时用本地版本填充。</summary>
     public ObservableCollection<string> ModGameVersions { get; } = new();
 
-    /// <summary>搜索来源；光影只提供 Modrinth，进入光影页时替换成单项列表。</summary>
-    public ObservableCollection<string> ModSources { get; } = new() { "全部", "CurseForge", "Modrinth" };
+    /// <summary>搜索来源；内容目前只开放 Modrinth，来源下拉固定为单项。</summary>
+    public ObservableCollection<string> ModSources { get; } = new() { "Modrinth" };
 
     /// <summary>版本条当前是否选中「推荐」（按已安装的游戏版本匹配）。</summary>
     [ObservableProperty] private bool _isModRecommendSelected;
@@ -169,16 +169,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanGoNextModPage));
     }
 
-    private ModPlatform? SelectedModPlatform => _modPageType switch
-    {
-        ModProjectType.Shader => ModPlatform.Modrinth,
-        _ => SelectedModSourceIndex switch
-        {
-            1 => ModPlatform.CurseForge,
-            2 => ModPlatform.Modrinth,
-            _ => null,
-        },
-    };
+    // 内容源目前只有 Modrinth；CurseForge 分支保留但不进入。
+    private ModPlatform? SelectedModPlatform => ModPlatform.Modrinth;
 
     private string? SelectedModGameVersionFilter =>
         SelectedModGameVersionIndex > 0 && SelectedModGameVersionIndex < ModGameVersions.Count
@@ -248,23 +240,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 _ => "输入关键字搜索 Mod",
             };
 
-            // 光影只走 Modrinth，来源下拉里不出现 CurseForge。
-            if (type == ModProjectType.Shader)
-            {
-                if (ModSources.Count != 1 || ModSources[0] != "Modrinth")
-                {
-                    SelectedModSourceIndex = -1;
-                    ModSources.Clear();
-                    ModSources.Add("Modrinth");
-                    SelectedModSourceIndex = 0;
-                }
-            }
-            else if (ModSources.Count != 3)
+            // 内容只走 Modrinth，来源下拉里不出现 CurseForge。
+            if (ModSources.Count != 1 || ModSources[0] != "Modrinth")
             {
                 SelectedModSourceIndex = -1;
                 ModSources.Clear();
-                ModSources.Add("全部");
-                ModSources.Add("CurseForge");
                 ModSources.Add("Modrinth");
                 SelectedModSourceIndex = 0;
             }

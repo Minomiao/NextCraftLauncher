@@ -68,8 +68,8 @@ public static class ModCatalog
     {
         page = Math.Max(1, page);
 
-        // 光影目前只开放 Modrinth；CurseForge 分支保留但不进入。
-        if (type == ModProjectType.Shader) platform = ModPlatform.Modrinth;
+        // 内容目前只开放 Modrinth；CurseForge 分支保留但不进入。
+        platform = ModPlatform.Modrinth;
 
         if (platform == ModPlatform.CurseForge && string.IsNullOrWhiteSpace(CurseForgeApiKey))
             throw new InvalidOperationException("需要 CurseForge API Key（可设置环境变量 NCL_CURSEFORGE_API_KEY）");

@@ -50,8 +50,8 @@ public sealed class ModpackInstallOptions
 /// </summary>
 public static class ModpackInstaller
 {
-    /// <summary>同时下载的整合包文件数；再多容易被 CDN 限流。</summary>
-    private const int MaxConcurrentFiles = 12;
+    /// <summary>同时下载的整合包文件数；再多由全局连接预算统一节流。</summary>
+    private const int MaxConcurrentFiles = 16;
 
     private static readonly string[] OverridePrefixes = { "overrides/", "client-overrides/" };
 
@@ -198,7 +198,8 @@ public static class ModpackInstaller
                     file.Sha1,
                     file.Size > 0 ? file.Size : null,
                     progress,
-                    cancellationToken);
+                    cancellationToken,
+                    DownloadTuningPresets.Content);
 
                 var done = Interlocked.Increment(ref completed);
                 options.Progress?.Report(new ModpackInstallProgress(

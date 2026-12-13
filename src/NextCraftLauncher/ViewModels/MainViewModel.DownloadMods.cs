@@ -976,7 +976,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     version.Sha1,
                     version.Size > 0 ? version.Size : null,
                     progress,
-                    task.Token),
+                    task.Token,
+                    DownloadTuningPresets.Content),
                 task.Token);
 
             task.Percent = 100;

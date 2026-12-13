@@ -71,7 +71,8 @@ public partial class MainViewModel
                     version.Sha1,
                     version.Size > 0 ? version.Size : null,
                     packProgress,
-                    task.Token),
+                    task.Token,
+                    DownloadTuningPresets.Content),
                 task.Token);
 
             var index = await Task.Run(() => ModpackIndexReader.Read(packPath), task.Token);

@@ -68,7 +68,7 @@ public partial class MainViewModel
 
     private void ResetIrisState()
     {
-        _irisCts?.Cancel();
+        CancelIrisLoading();
         _irisOptionsVersion = null;
         _irisVersionsKey = null;
         _irisLoadedKey = null;
@@ -90,6 +90,26 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// 取消正在进行的 Iris 信息加载。加载任务的 finally 可能已经释放了 CTS，
+    /// 因此先把引用摘掉再取消，避免对已释放的对象调用 <see cref="CancellationTokenSource.Cancel"/>。
+    /// </summary>
+    private void CancelIrisLoading()
+    {
+        var cts = _irisCts;
+        _irisCts = null;
+        if (cts is null) return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 已由加载任务释放。
+        }
+    }
+
     /// <summary>切到「光影」分页或更换基础加载器时，准备 Iris、加载器版本与前置信息。</summary>
     private async Task LoadIrisInfoAsync(bool force = false)
     {
@@ -107,17 +127,17 @@ public partial class MainViewModel
             return;
         }
 
-        _irisCts?.Cancel();
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-        _irisCts = cts;
-
-        IsIrisLoading = true;
-        _irisPlan = null;
-        IrisStatus = "正在获取 Iris 信息…";
-        OnPropertyChanged(nameof(CanInstallIris));
-
+        CancellationTokenSource? cts = null;
         try
         {
+            CancelIrisLoading();
+            cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            _irisCts = cts;
+
+            IsIrisLoading = true;
+            _irisPlan = null;
+            IrisStatus = "正在获取 Iris 信息…";
+            OnPropertyChanged(nameof(CanInstallIris));
             BuildIrisLoaderOptions(minecraftVersion);
 
             loader = SelectedIrisLoader?.Key ?? "fabric";
@@ -191,8 +211,16 @@ public partial class MainViewModel
         }
         finally
         {
-            if (ReferenceEquals(_irisCts, cts)) IsIrisLoading = false;
-            cts.Dispose();
+            if (cts is not null)
+            {
+                if (ReferenceEquals(_irisCts, cts))
+                {
+                    _irisCts = null;
+                    IsIrisLoading = false;
+                }
+
+                cts.Dispose();
+            }
         }
     }
 

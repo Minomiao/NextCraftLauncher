@@ -425,71 +425,109 @@
                                 </ListBox>
                             </Grid>
 
-                            <!-- 光影加载器：Iris / OptiFine -->
+                            <!-- 光影加载器：先选类型，再配置版本 -->
                             <ScrollViewer Grid.Row="2"
                                           Margin="0,0,16,0"
                                           VerticalScrollBarVisibility="Auto"
                                           IsVisible="{Binding IsVersionDetailShaderTabSelected}">
                                 <StackPanel Spacing="12">
-                                    <Border Classes="card" Padding="16">
-                                        <StackPanel Spacing="10">
-                                            <TextBlock Text="Iris" Classes="subsection" />
-                                            <TextBlock Text="作为模组装在 Fabric / NeoForge 上，需要 Sodium；光影包放入 shaderpacks。"
-                                                       Classes="caption"
-                                                       TextWrapping="Wrap" />
+                                    <!-- 类型选择：Iris / OptiFine，只展开当前选中的配置 -->
+                                    <Border Classes="card" Padding="6">
+                                        <StackPanel Spacing="2">
+                                            <Button Classes="versionRow"
+                                                    Classes.selected="{Binding IsIrisShaderLoaderSelected}"
+                                                    Command="{Binding SelectIrisShaderLoaderCommand}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="Iris" Classes="bodyStrong" />
+                                                        <TextBlock Text="Fabric / NeoForge 模组，需要 Sodium"
+                                                                   Classes="caption"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding IrisSelectionSummary}"
+                                                               Classes="caption"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
 
-                                            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*"
-                                                  RowSpacing="8" ColumnSpacing="8">
-                                                <TextBlock Text="基础加载器" Classes="fieldLabel" VerticalAlignment="Center" />
-                                                <ComboBox Grid.Column="1" Classes="toolbar"
-                                                          ItemsSource="{Binding IrisLoaderOptions}"
-                                                          SelectedItem="{Binding SelectedIrisLoader, Mode=TwoWay}"
-                                                          HorizontalAlignment="Stretch">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:IrisLoaderOption">
-                                                            <TextBlock Text="{Binding Name}" />
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-
-                                                <TextBlock Grid.Row="1" Text="加载器版本" Classes="fieldLabel" VerticalAlignment="Center" />
-                                                <ComboBox Grid.Row="1" Grid.Column="1" Classes="toolbar"
-                                                          ItemsSource="{Binding IrisLoaderVersions}"
-                                                          SelectedItem="{Binding SelectedIrisLoaderVersion, Mode=TwoWay}"
-                                                          HorizontalAlignment="Stretch">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:IrisLoaderVersionItem">
-                                                            <TextBlock Text="{Binding Display}" />
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-                                            </Grid>
-
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                <TextBlock Text="{Binding IrisStatus}"
-                                                           Classes="meta"
-                                                           VerticalAlignment="Center"
-                                                           TextWrapping="Wrap" />
-                                                <Button Grid.Column="1"
-                                                        Classes="primary"
-                                                        Content="安装 Iris"
-                                                        Height="32"
-                                                        Padding="18,0"
-                                                        Command="{Binding InstallIrisCommand}"
-                                                        IsEnabled="{Binding CanInstallIris}" />
-                                            </Grid>
+                                            <Button Classes="versionRow"
+                                                    Classes.selected="{Binding IsOptiFineShaderLoaderSelected}"
+                                                    Command="{Binding SelectOptiFineShaderLoaderCommand}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="OptiFine" Classes="bodyStrong" />
+                                                        <TextBlock Text="独立版本，不需要 Forge"
+                                                                   Classes="caption"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding OptiFineSelectionSummary}"
+                                                               Classes="caption"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Classes="card" Padding="16">
+                                    <!-- Iris 配置 -->
+                                    <Border Classes="card" Padding="16"
+                                            IsVisible="{Binding IsIrisShaderLoaderSelected}">
                                         <StackPanel Spacing="10">
-                                            <TextBlock Text="OptiFine" Classes="subsection" />
-                                            <TextBlock Text="独立版本，不需要 Forge；安装器会直接生成 OptiFine 版本。"
+                                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                                                <TextBlock Text="基础加载器" Classes="fieldLabel" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                                    <Button Classes="chip"
+                                                            Classes.selected="{Binding IsIrisFabricSelected}"
+                                                            Content="Fabric"
+                                                            Command="{Binding SelectIrisLoaderCommand}"
+                                                            CommandParameter="fabric" />
+                                                    <Button Classes="chip"
+                                                            Classes.selected="{Binding IsIrisNeoForgeSelected}"
+                                                            Content="NeoForge"
+                                                            Command="{Binding SelectIrisLoaderCommand}"
+                                                            CommandParameter="neoforge"
+                                                            IsVisible="{Binding IsIrisNeoForgeAvailable}" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <TextBlock Text="Iris 版本" Classes="fieldLabel" VerticalAlignment="Center" />
+                                                <ComboBox Grid.Column="1" Classes="toolbar"
+                                                          ItemsSource="{Binding IrisVersions}"
+                                                          SelectedItem="{Binding SelectedIrisVersion, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:IrisVersionItem">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Text="{Binding DisplayVersion}" />
+                                                                <TextBlock Text="{Binding Tag}"
+                                                                           Classes="caption"
+                                                                           IsVisible="{Binding HasTag}"
+                                                                           VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding IrisStatus}"
+                                                       Classes="meta"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- OptiFine 配置 -->
+                                    <Border Classes="card" Padding="16"
+                                            IsVisible="{Binding IsOptiFineShaderLoaderSelected}">
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="安装器会生成独立的 OptiFine 版本，不需要 Forge。"
                                                        Classes="caption"
                                                        TextWrapping="Wrap" />
 
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                <ComboBox Classes="toolbar"
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <TextBlock Text="OptiFine 版本" Classes="fieldLabel" VerticalAlignment="Center" />
+                                                <ComboBox Grid.Column="1" Classes="toolbar"
                                                           ItemsSource="{Binding OptiFineVersions}"
                                                           SelectedItem="{Binding SelectedOptiFineVersion, Mode=TwoWay}"
                                                           HorizontalAlignment="Stretch">
@@ -499,19 +537,48 @@
                                                         </DataTemplate>
                                                     </ComboBox.ItemTemplate>
                                                 </ComboBox>
-                                                <Button Grid.Column="1"
-                                                        Classes="primary"
-                                                        Content="安装 OptiFine"
-                                                        Height="32"
-                                                        Padding="18,0"
-                                                        Command="{Binding InstallOptiFineCommand}"
-                                                        IsEnabled="{Binding CanInstallOptiFine}" />
                                             </Grid>
 
                                             <TextBlock Text="{Binding OptiFineStatus}"
-                                                       Classes="meta" />
+                                                       Classes="meta"
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- 版本名 + 安装 -->
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                        <TextBlock Text="版本名" Classes="fieldLabel" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1"
+                                                 Classes="toolbar"
+                                                 Text="{Binding ShaderVersionName, Mode=TwoWay}"
+                                                 PlaceholderText="新版本的名称" />
+                                        <Button Grid.Column="2"
+                                                Classes="soft"
+                                                Content="默认"
+                                                Command="{Binding ResetShaderVersionNameCommand}"
+                                                Height="32"
+                                                Padding="12,0"
+                                                ToolTip.Tip="恢复为默认名称" />
+                                    </Grid>
+
+                                    <Button Classes="primary"
+                                            Classes.disabled="{Binding HasDuplicateShaderVersionName}"
+                                            Content="安装 Iris"
+                                            Command="{Binding InstallIrisCommand}"
+                                            IsEnabled="{Binding CanInstallIris}"
+                                            IsVisible="{Binding IsIrisShaderLoaderSelected}"
+                                            Height="34"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center" />
+                                    <Button Classes="primary"
+                                            Classes.disabled="{Binding HasDuplicateShaderVersionName}"
+                                            Content="安装 OptiFine"
+                                            Command="{Binding InstallOptiFineCommand}"
+                                            IsEnabled="{Binding CanInstallOptiFine}"
+                                            IsVisible="{Binding IsOptiFineShaderLoaderSelected}"
+                                            Height="34"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center" />
                                 </StackPanel>
                             </ScrollViewer>
 

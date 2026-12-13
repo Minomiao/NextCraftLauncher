@@ -21,6 +21,10 @@ public sealed class OptiFineInstallOptions
 {
     public string JavaPath { get; init; } = string.Empty;
     public int JavaMajor { get; init; }
+
+    /// <summary>安装后的版本名；为空时使用加载器生成的默认名称。</summary>
+    public string? VersionName { get; init; }
+
     public IProgress<LoaderInstallProgress>? Progress { get; init; }
     public IProgress<string>? Log { get; init; }
     public DownloadClient? Client { get; init; }
@@ -120,7 +124,7 @@ public static class OptiFineInstaller
         OptiFineInstallOptions options,
         CancellationToken cancellationToken)
     {
-        var instanceName = VersionNaming.Normalize(version.InstanceName);
+        var instanceName = VersionNaming.Normalize(options.VersionName ?? version.InstanceName);
         if (instanceName.Length == 0)
             throw new InvalidOperationException("OptiFine 版本名无效。");
 
@@ -149,6 +153,13 @@ public static class OptiFineInstaller
         var installedName = await InstallModernAsync(
             minecraftDirectory, minecraftVersion, version, installerPath,
             vanillaJson, vanillaJar, options, cancellationToken);
+
+        // 安装器总是生成自己的名称；用户指定了别的名称时在这里统一重命名。
+        if (!string.Equals(installedName, instanceName, StringComparison.OrdinalIgnoreCase))
+        {
+            installedName = VersionNaming.RenameInstalledVersion(
+                minecraftDirectory, installedName, instanceName);
+        }
 
         options.Progress?.Report(new LoaderInstallProgress(
             $"OptiFine {version.DisplayName} 安装完成", 100, MinecraftDownloadStage.Finalizing));

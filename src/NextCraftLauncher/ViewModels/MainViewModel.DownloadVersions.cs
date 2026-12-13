@@ -230,8 +230,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ShowVersionDetailShaderTab()
     {
         IsVersionDetailShaderTabSelected = true;
-        _ = LoadOptiFineVersionsAsync();
-        _ = LoadIrisInfoAsync();
+        RefreshShaderVersionName();
+
+        if (SelectedShaderLoaderKind == ShaderLoaderKind.OptiFine)
+            _ = LoadOptiFineVersionsAsync();
+        else
+            _ = LoadIrisInfoAsync();
     }
 
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
@@ -243,6 +247,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OptiFineVersions.Clear();
         SelectedOptiFineVersion = null;
         ResetIrisState();
+        _shaderVersionNameEdited = false;
+        RefreshShaderVersionName();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;

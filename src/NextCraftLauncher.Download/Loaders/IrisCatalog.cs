@@ -19,16 +19,41 @@ public sealed record IrisModFile(
     long Size)
 {
     /// <summary>去掉 <c>+mc26.3-fabric</c> 之类的后缀，用于版本名与界面。</summary>
-    public string DisplayVersion
-    {
-        get
-        {
-            var plus = VersionNumber.IndexOf('+');
-            return plus > 0 ? VersionNumber[..plus] : VersionNumber;
-        }
-    }
+    public string DisplayVersion => CompactVersion(VersionNumber);
 
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? FileName : Name;
+
+    internal static string CompactVersion(string value)
+    {
+        var plus = value.IndexOf('+');
+        return plus > 0 ? value[..plus] : value;
+    }
+}
+
+/// <summary>Iris 版本元数据里声明的一条必需前置。</summary>
+public sealed record IrisDependencyRef(string? ProjectId, string? VersionId);
+
+/// <summary>Modrinth 上某个 MC 版本 + 加载器可用的 Iris 版本。</summary>
+public sealed record IrisVersionEntry(
+    string ProjectId,
+    string Id,
+    string Name,
+    string VersionNumber,
+    string ReleaseType,
+    string FileName,
+    IReadOnlyList<string> DownloadUrls,
+    string? Sha1,
+    long Size,
+    IReadOnlyList<IrisDependencyRef> Dependencies)
+{
+    public string DisplayVersion => IrisModFile.CompactVersion(VersionNumber);
+
+    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? FileName : Name;
+
+    public bool IsRelease => string.Equals(ReleaseType, "release", StringComparison.OrdinalIgnoreCase);
+
+    public IrisModFile ToModFile()
+        => new(ProjectId, Id, Name, VersionNumber, FileName, DownloadUrls, Sha1, Size);
 }
 
 /// <summary>Iris 本体与它声明的必需前置。</summary>
@@ -56,10 +81,14 @@ public static class IrisCatalog
 
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(15);
 
-    private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IrisInstallPlan Plan)> Cache =
+    private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IReadOnlyList<IrisVersionEntry> Versions)> VersionsCache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    public static async Task<IrisInstallPlan?> ResolveAsync(
+    private static readonly ConcurrentDictionary<string, (DateTimeOffset At, IrisInstallPlan Plan)> PlanCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>获取该 MC 版本 + 加载器下可选的 Iris 版本；正式版优先，没有正式版时返回预览。</summary>
+    public static async Task<IReadOnlyList<IrisVersionEntry>> GetVersionsAsync(
         string minecraftVersion,
         string loader,
         CancellationToken cancellationToken = default)
@@ -67,7 +96,45 @@ public static class IrisCatalog
         var normalized = NormalizeLoader(loader);
         var key = minecraftVersion + "|" + normalized;
 
-        if (Cache.TryGetValue(key, out var cached) &&
+        if (VersionsCache.TryGetValue(key, out var cached) &&
+            DateTimeOffset.UtcNow - cached.At < CacheDuration)
+        {
+            return cached.Versions;
+        }
+
+        var url = $"{ApiBase}/project/{ProjectId}/version" +
+                  $"?game_versions={Uri.EscapeDataString($"[{Quote(minecraftVersion)}]")}" +
+                  $"&loaders={Uri.EscapeDataString($"[{Quote(normalized)}]")}";
+
+        using var document = await ModCatalog.GetJsonAsync(url, cancellationToken);
+
+        var all = new List<IrisVersionEntry>();
+        if (document.RootElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var entry in document.RootElement.EnumerateArray())
+            {
+                var version = ReadVersion(entry);
+                if (version is not null) all.Add(version);
+            }
+        }
+
+        var releases = all.Where(version => version.IsRelease).ToList();
+        IReadOnlyList<IrisVersionEntry> result = releases.Count > 0 ? releases : all;
+
+        VersionsCache[key] = (DateTimeOffset.UtcNow, result);
+        return result;
+    }
+
+    /// <summary>解析指定 Iris 版本的安装计划（本体 + 前置）。</summary>
+    public static async Task<IrisInstallPlan?> ResolveAsync(
+        IrisVersionEntry version,
+        string minecraftVersion,
+        string loader,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = NormalizeLoader(loader);
+
+        if (PlanCache.TryGetValue(version.Id, out var cached) &&
             DateTimeOffset.UtcNow - cached.At < CacheDuration)
         {
             return cached.Plan;
@@ -75,8 +142,18 @@ public static class IrisCatalog
 
         try
         {
-            var plan = await ResolveCoreAsync(minecraftVersion, normalized, cancellationToken);
-            if (plan is not null) Cache[key] = (DateTimeOffset.UtcNow, plan);
+            var dependencies = new List<IrisModFile>();
+            foreach (var dependency in version.Dependencies)
+            {
+                var file = await ResolveDependencyAsync(
+                    dependency, minecraftVersion, normalized, cancellationToken);
+                if (file is not null) dependencies.Add(file);
+            }
+
+            var plan = new IrisInstallPlan(
+                minecraftVersion, normalized, version.ToModFile(), dependencies);
+
+            PlanCache[version.Id] = (DateTimeOffset.UtcNow, plan);
             return plan;
         }
         catch (OperationCanceledException)
@@ -85,96 +162,104 @@ public static class IrisCatalog
         }
         catch (Exception exception)
         {
-            LauncherLog.Warn($"获取 Iris 版本失败：{exception.Message}");
+            LauncherLog.Warn($"获取 Iris 前置失败：{exception.Message}");
             throw;
         }
     }
 
-    private static async Task<IrisInstallPlan?> ResolveCoreAsync(
+    /// <summary>兼容旧调用：直接取最新的正式版并解析前置。</summary>
+    public static async Task<IrisInstallPlan?> ResolveAsync(
         string minecraftVersion,
         string loader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
-        var url = $"{ApiBase}/project/{ProjectId}/version" +
-                  $"?game_versions={Uri.EscapeDataString($"[{Quote(minecraftVersion)}]")}" +
-                  $"&loaders={Uri.EscapeDataString($"[{Quote(loader)}]")}";
-
-        using var versions = await ModCatalog.GetJsonAsync(url, cancellationToken);
-        var selected = SelectVersion(versions.RootElement);
-        if (selected is null) return null;
-
-        var iris = ReadFile(selected.Value);
-        if (iris is null) return null;
-
-        var dependencies = new List<IrisModFile>();
-        foreach (var dependency in EnumerateRequiredDependencies(selected.Value))
-        {
-            var file = await ResolveDependencyAsync(
-                dependency, minecraftVersion, loader, cancellationToken);
-            if (file is not null) dependencies.Add(file);
-        }
-
-        return new IrisInstallPlan(minecraftVersion, loader, iris, dependencies);
+        var versions = await GetVersionsAsync(minecraftVersion, loader, cancellationToken);
+        var latest = versions.FirstOrDefault();
+        return latest is null
+            ? null
+            : await ResolveAsync(latest, minecraftVersion, loader, cancellationToken);
     }
 
     private static async Task<IrisModFile?> ResolveDependencyAsync(
-        JsonElement dependency,
+        IrisDependencyRef dependency,
         string minecraftVersion,
         string loader,
         CancellationToken cancellationToken)
     {
-        var versionId = String(dependency, "version_id");
-        if (!string.IsNullOrWhiteSpace(versionId))
+        if (!string.IsNullOrWhiteSpace(dependency.VersionId))
         {
             using var document = await ModCatalog.GetJsonAsync(
-                $"{ApiBase}/version/{Uri.EscapeDataString(versionId)}", cancellationToken);
+                $"{ApiBase}/version/{Uri.EscapeDataString(dependency.VersionId)}",
+                cancellationToken);
 
             return document.RootElement.ValueKind == JsonValueKind.Object
-                ? ReadFile(document.RootElement)
+                ? ReadVersion(document.RootElement)?.ToModFile()
                 : null;
         }
 
-        var projectId = String(dependency, "project_id");
-        if (string.IsNullOrWhiteSpace(projectId) ||
-            string.Equals(projectId, ProjectId, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(dependency.ProjectId) ||
+            string.Equals(dependency.ProjectId, ProjectId, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var url = $"{ApiBase}/project/{Uri.EscapeDataString(projectId)}/version" +
+        var url = $"{ApiBase}/project/{Uri.EscapeDataString(dependency.ProjectId)}/version" +
                   $"?game_versions={Uri.EscapeDataString($"[{Quote(minecraftVersion)}]")}" +
                   $"&loaders={Uri.EscapeDataString($"[{Quote(loader)}]")}";
 
         using var versions = await ModCatalog.GetJsonAsync(url, cancellationToken);
         var selected = SelectVersion(versions.RootElement);
-        return selected is null ? null : ReadFile(selected.Value);
+        return selected?.ToModFile();
     }
 
     /// <summary>Modrinth 按发布时间倒序返回；优先正式版，没有再退回第一个有文件的版本。</summary>
-    private static JsonElement? SelectVersion(JsonElement root)
+    private static IrisVersionEntry? SelectVersion(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array) return null;
 
-        JsonElement? fallback = null;
+        IrisVersionEntry? fallback = null;
         foreach (var entry in root.EnumerateArray())
         {
-            if (!HasFile(entry)) continue;
+            var version = ReadVersion(entry);
+            if (version is null) continue;
 
-            if (string.Equals(String(entry, "version_type"), "release", StringComparison.OrdinalIgnoreCase))
-                return entry;
-
-            fallback ??= entry;
+            if (version.IsRelease) return version;
+            fallback ??= version;
         }
 
         return fallback;
     }
 
-    private static bool HasFile(JsonElement version)
-        => version.TryGetProperty("files", out var files) &&
-           files.ValueKind == JsonValueKind.Array &&
-           files.GetArrayLength() > 0;
+    private static IrisVersionEntry? ReadVersion(JsonElement entry)
+    {
+        var file = FindFile(entry);
+        if (file is null) return null;
 
-    private static IrisModFile? ReadFile(JsonElement version)
+        var id = String(entry, "id");
+        if (string.IsNullOrWhiteSpace(id)) return null;
+
+        var dependencies = new List<IrisDependencyRef>();
+        foreach (var dependency in EnumerateRequiredDependencies(entry))
+        {
+            dependencies.Add(new IrisDependencyRef(
+                String(dependency, "project_id"),
+                String(dependency, "version_id")));
+        }
+
+        return new IrisVersionEntry(
+            String(entry, "project_id") ?? string.Empty,
+            id,
+            String(entry, "name") ?? string.Empty,
+            String(entry, "version_number") ?? string.Empty,
+            String(entry, "version_type") ?? "release",
+            String(file.Value, "filename") ?? "mod.jar",
+            new[] { String(file.Value, "url")! },
+            file.Value.TryGetProperty("hashes", out var hashes) ? String(hashes, "sha1") : null,
+            Long(file.Value, "size"),
+            dependencies);
+    }
+
+    private static JsonElement? FindFile(JsonElement version)
     {
         if (!version.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array)
             return null;
@@ -185,31 +270,16 @@ public static class IrisCatalog
             if (!file.TryGetProperty("primary", out var primary) || primary.ValueKind != JsonValueKind.True)
                 continue;
 
-            return BuildFile(version, file);
+            return file;
         }
 
         foreach (var file in files.EnumerateArray())
         {
             if (!string.IsNullOrWhiteSpace(String(file, "url")))
-                return BuildFile(version, file);
+                return file;
         }
 
         return null;
-    }
-
-    private static IrisModFile BuildFile(JsonElement version, JsonElement file)
-    {
-        var sha1 = file.TryGetProperty("hashes", out var hashes) ? String(hashes, "sha1") : null;
-
-        return new IrisModFile(
-            String(version, "project_id") ?? string.Empty,
-            String(version, "id") ?? string.Empty,
-            String(version, "name") ?? string.Empty,
-            String(version, "version_number") ?? string.Empty,
-            String(file, "filename") ?? "mod.jar",
-            new[] { String(file, "url")! },
-            sha1,
-            Long(file, "size"));
     }
 
     private static IEnumerable<JsonElement> EnumerateRequiredDependencies(JsonElement version)

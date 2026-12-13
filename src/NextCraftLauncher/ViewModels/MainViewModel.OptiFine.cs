@@ -40,10 +40,19 @@ public partial class MainViewModel
     [ObservableProperty] private bool _isOptiFineLoading;
     [ObservableProperty] private string _optiFineStatus = "正在获取 OptiFine 版本…";
 
-    public bool CanInstallOptiFine => SelectedOptiFineVersion is not null && !IsOptiFineLoading;
+    public bool CanInstallOptiFine =>
+        SelectedOptiFineVersion is not null &&
+        !IsOptiFineLoading &&
+        VersionNaming.Normalize(ShaderVersionName).Length > 0;
+
+    public string OptiFineSelectionSummary => SelectedOptiFineVersion?.DisplayName ?? string.Empty;
 
     partial void OnSelectedOptiFineVersionChanged(OptiFineVersionItemViewModel? value)
-        => OnPropertyChanged(nameof(CanInstallOptiFine));
+    {
+        OnPropertyChanged(nameof(CanInstallOptiFine));
+        OnPropertyChanged(nameof(OptiFineSelectionSummary));
+        RefreshShaderVersionName();
+    }
 
     partial void OnIsOptiFineLoadingChanged(bool value)
         => OnPropertyChanged(nameof(CanInstallOptiFine));
@@ -107,10 +116,15 @@ public partial class MainViewModel
         }
 
         var version = selected.Version;
-        var instanceName = VersionNaming.Normalize(version.InstanceName);
-        if (instanceName.Length == 0) return;
+        var instanceName = VersionNaming.Normalize(ShaderVersionName);
+        if (instanceName.Length == 0)
+        {
+            ShowNotice("无法安装", "请先填写版本名。");
+            return;
+        }
 
-        if (Directory.Exists(Path.Combine(MinecraftDirectory, "versions", instanceName)))
+        if (HasDuplicateShaderVersionName ||
+            Directory.Exists(Path.Combine(MinecraftDirectory, "versions", instanceName)))
         {
             ShowNotice("无法安装", $"版本 “{instanceName}” 已存在。");
             return;
@@ -288,6 +302,7 @@ public partial class MainViewModel
                     installerPath,
                     new OptiFineInstallOptions
                     {
+                        VersionName = instanceName,
                         JavaPath = javaPath ?? string.Empty,
                         JavaMajor = javaMajor,
                         Progress = installProgress,
@@ -297,6 +312,7 @@ public partial class MainViewModel
                 task.Token);
 
             installerRunning = false;
+
             task.Percent = 99;
             NotifyDownloadStats();
 
@@ -307,9 +323,11 @@ public partial class MainViewModel
             if (local is not null) SelectedVersion = local;
 
             UpdateRemoteInstalledStatus();
+            OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
             task.Percent = 100;
             FinishTask(task, DownloadTaskState.Completed, $"OptiFine {selected.DisplayName} 安装完成");
             Status = $"OptiFine {selected.DisplayName} 安装完成";
+            LauncherLog.Info($"OptiFine {selected.DisplayName} 安装完成 → {result.VersionId}");
         }
         catch (OperationCanceledException)
         {

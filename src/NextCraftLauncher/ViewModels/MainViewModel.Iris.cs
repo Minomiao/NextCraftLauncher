@@ -17,15 +17,24 @@ using NextCraftLauncher.Download.Minecraft;
 
 namespace NextCraftLauncher.ViewModels;
 
+/// <summary>光影加载器：Iris 是模组，OptiFine 是独立版本。</summary>
+public enum ShaderLoaderKind
+{
+    Iris,
+    OptiFine,
+}
+
 /// <summary>Iris 可选的基础加载器（Fabric / NeoForge）。</summary>
 public sealed record IrisLoaderOption(string Key, string Name);
 
-/// <summary>Iris 安装用的加载器版本条目。</summary>
-public sealed record IrisLoaderVersionItem(string Version, string? Tag)
+/// <summary>Iris 版本下拉项。</summary>
+public sealed record IrisVersionItem(IrisVersionEntry Entry)
 {
-    public bool HasTag => !string.IsNullOrEmpty(Tag);
+    public string DisplayVersion => Entry.DisplayVersion;
 
-    public string Display => HasTag ? $"{Version}（{Tag}）" : Version;
+    public string? Tag => Entry.IsRelease ? null : "预览版";
+
+    public bool HasTag => Tag is not null;
 }
 
 public partial class MainViewModel
@@ -33,61 +42,209 @@ public partial class MainViewModel
     private CancellationTokenSource? _irisCts;
     private string? _irisOptionsVersion;
     private string? _irisVersionsKey;
-    private string? _irisLoadedKey;
     private IrisInstallPlan? _irisPlan;
     private bool _updatingIrisSelection;
 
+    private bool _updatingShaderVersionName;
+    private bool _shaderVersionNameEdited;
+
+    // ------------------------------------------------------------ 光影加载器选择
+
+    [ObservableProperty] private ShaderLoaderKind _selectedShaderLoaderKind = ShaderLoaderKind.Iris;
+
+    public bool IsIrisShaderLoaderSelected => SelectedShaderLoaderKind == ShaderLoaderKind.Iris;
+
+    public bool IsOptiFineShaderLoaderSelected => !IsIrisShaderLoaderSelected;
+
+    [RelayCommand]
+    private void SelectIrisShaderLoader() => SelectedShaderLoaderKind = ShaderLoaderKind.Iris;
+
+    [RelayCommand]
+    private void SelectOptiFineShaderLoader() => SelectedShaderLoaderKind = ShaderLoaderKind.OptiFine;
+
+    partial void OnSelectedShaderLoaderKindChanged(ShaderLoaderKind value)
+    {
+        OnPropertyChanged(nameof(IsIrisShaderLoaderSelected));
+        OnPropertyChanged(nameof(IsOptiFineShaderLoaderSelected));
+
+        _shaderVersionNameEdited = false;
+        RefreshShaderVersionName();
+
+        if (value == ShaderLoaderKind.Iris)
+            _ = LoadIrisInfoAsync();
+        else
+            _ = LoadOptiFineVersionsAsync();
+    }
+
+    // ------------------------------------------------------------ 光影版本名
+
+    [ObservableProperty] private string _shaderVersionName = string.Empty;
+
+    public bool HasDuplicateShaderVersionName
+    {
+        get
+        {
+            var name = VersionNaming.Normalize(ShaderVersionName);
+            return name.Length > 0 &&
+                   Versions.Any(version =>
+                       string.Equals(version.Id, name, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    partial void OnShaderVersionNameChanged(string value)
+    {
+        if (_updatingShaderVersionName) return;
+
+        _shaderVersionNameEdited = true;
+        OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
+        OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(CanInstallOptiFine));
+    }
+
+    [RelayCommand]
+    private void ResetShaderVersionName()
+    {
+        _shaderVersionNameEdited = false;
+        RefreshShaderVersionName();
+    }
+
+    private void SetShaderVersionName(string value)
+    {
+        _updatingShaderVersionName = true;
+        try
+        {
+            ShaderVersionName = value;
+        }
+        finally
+        {
+            _updatingShaderVersionName = false;
+        }
+
+        OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
+        OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(CanInstallOptiFine));
+    }
+
+    /// <summary>按当前选择生成默认版本名；用户手动改过名称后不再覆盖。</summary>
+    private void RefreshShaderVersionName()
+    {
+        if (_shaderVersionNameEdited) return;
+
+        var minecraftVersion = SelectedRemoteVersion?.Id ?? string.Empty;
+        var name = minecraftVersion;
+
+        if (SelectedShaderLoaderKind == ShaderLoaderKind.Iris)
+        {
+            var loaderName = SelectedIrisLoader?.Name;
+            name = _irisPlan is { } plan
+                ? $"{minecraftVersion}-Iris {plan.DisplayVersion}" +
+                  (string.IsNullOrWhiteSpace(loaderName) ? string.Empty : " " + loaderName)
+                : $"{minecraftVersion}-Iris";
+        }
+        else if (SelectedOptiFineVersion is { } optiFine)
+        {
+            name = optiFine.Version.InstanceName;
+        }
+
+        SetShaderVersionName(name);
+    }
+
+    // ------------------------------------------------------------ Iris 状态
+
     public ObservableCollection<IrisLoaderOption> IrisLoaderOptions { get; } = new();
 
-    public ObservableCollection<IrisLoaderVersionItem> IrisLoaderVersions { get; } = new();
+    public ObservableCollection<IrisVersionItem> IrisVersions { get; } = new();
 
     [ObservableProperty] private IrisLoaderOption? _selectedIrisLoader;
-    [ObservableProperty] private IrisLoaderVersionItem? _selectedIrisLoaderVersion;
+    [ObservableProperty] private IrisVersionItem? _selectedIrisVersion;
     [ObservableProperty] private bool _isIrisLoading;
-    [ObservableProperty] private string _irisStatus = "正在获取 Iris 信息…";
+    [ObservableProperty] private string _irisStatus = "正在获取 Iris 版本…";
+
+    public bool IsIrisFabricSelected =>
+        string.Equals(SelectedIrisLoader?.Key, "fabric", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsIrisNeoForgeSelected =>
+        string.Equals(SelectedIrisLoader?.Key, "neoforge", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsIrisNeoForgeAvailable =>
+        IrisLoaderOptions.Any(option =>
+            string.Equals(option.Key, "neoforge", StringComparison.OrdinalIgnoreCase));
+
+    public string IrisSelectionSummary => _irisPlan is { } plan
+        ? $"Iris {plan.DisplayVersion}" +
+          (SelectedIrisLoader is { } loader ? " · " + loader.Name : string.Empty)
+        : string.Empty;
 
     public bool CanInstallIris =>
         !IsIrisLoading &&
         SelectedIrisLoader is not null &&
-        SelectedIrisLoaderVersion is not null &&
-        _irisPlan is not null;
+        SelectedIrisVersion is not null &&
+        _irisPlan is not null &&
+        VersionNaming.Normalize(ShaderVersionName).Length > 0;
 
     partial void OnSelectedIrisLoaderChanged(IrisLoaderOption? value)
     {
-        OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(IsIrisFabricSelected));
+        OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
+        NotifyIrisStateChanged();
+
         if (_updatingIrisSelection) return;
 
         _ = LoadIrisInfoAsync(force: true);
     }
 
-    partial void OnSelectedIrisLoaderVersionChanged(IrisLoaderVersionItem? value)
-        => OnPropertyChanged(nameof(CanInstallIris));
+    partial void OnSelectedIrisVersionChanged(IrisVersionItem? value)
+    {
+        NotifyIrisStateChanged();
 
-    partial void OnIsIrisLoadingChanged(bool value)
-        => OnPropertyChanged(nameof(CanInstallIris));
+        if (_updatingIrisSelection) return;
+
+        _ = ResolveIrisPlanAsync(value);
+    }
+
+    partial void OnIsIrisLoadingChanged(bool value) => NotifyIrisStateChanged();
+
+    [RelayCommand]
+    private void SelectIrisLoader(string? key)
+    {
+        var option = IrisLoaderOptions.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, key, StringComparison.OrdinalIgnoreCase));
+
+        if (option is not null) SelectedIrisLoader = option;
+    }
+
+    private void NotifyIrisStateChanged()
+    {
+        OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(IrisSelectionSummary));
+    }
 
     private void ResetIrisState()
     {
         CancelIrisLoading();
         _irisOptionsVersion = null;
         _irisVersionsKey = null;
-        _irisLoadedKey = null;
         _irisPlan = null;
         IsIrisLoading = false;
-        IrisStatus = "正在获取 Iris 信息…";
+        IrisStatus = "正在获取 Iris 版本…";
 
         _updatingIrisSelection = true;
         try
         {
             IrisLoaderOptions.Clear();
-            IrisLoaderVersions.Clear();
+            IrisVersions.Clear();
             SelectedIrisLoader = null;
-            SelectedIrisLoaderVersion = null;
+            SelectedIrisVersion = null;
         }
         finally
         {
             _updatingIrisSelection = false;
         }
+
+        OnPropertyChanged(nameof(IsIrisFabricSelected));
+        OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
+        OnPropertyChanged(nameof(IsIrisNeoForgeAvailable));
+        NotifyIrisStateChanged();
     }
 
     /// <summary>
@@ -110,19 +267,20 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>切到「光影」分页或更换基础加载器时，准备 Iris、加载器版本与前置信息。</summary>
+    /// <summary>切到 Iris 或更换基础加载器时，拉取可选的 Iris 版本与默认版本的安装计划。</summary>
     private async Task LoadIrisInfoAsync(bool force = false)
     {
         var item = SelectedRemoteVersion;
         if (item is null) return;
 
         var minecraftVersion = item.Id;
+        BuildIrisLoaderOptions(minecraftVersion);
         var loader = SelectedIrisLoader?.Key ?? "fabric";
         var key = minecraftVersion + "|" + loader;
 
         if (!force &&
-            string.Equals(_irisLoadedKey, key, StringComparison.OrdinalIgnoreCase) &&
-            _irisPlan is not null)
+            string.Equals(_irisVersionsKey, key, StringComparison.OrdinalIgnoreCase) &&
+            SelectedIrisVersion is not null)
         {
             return;
         }
@@ -136,93 +294,147 @@ public partial class MainViewModel
 
             IsIrisLoading = true;
             _irisPlan = null;
-            IrisStatus = "正在获取 Iris 信息…";
-            OnPropertyChanged(nameof(CanInstallIris));
-            BuildIrisLoaderOptions(minecraftVersion);
+            IrisStatus = "正在获取 Iris 版本…";
+            NotifyIrisStateChanged();
 
-            loader = SelectedIrisLoader?.Key ?? "fabric";
-
-            if (!string.Equals(_irisVersionsKey, minecraftVersion + "|" + loader, StringComparison.OrdinalIgnoreCase))
-            {
-                var versions = await LoaderVersionCatalog.LoadAsync(
-                    loader, minecraftVersion, ResolveLoaderMirror(loader), cts.Token);
-                cts.Token.ThrowIfCancellationRequested();
-
-                if (!string.Equals(SelectedRemoteVersion?.Id, minecraftVersion, StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                _irisVersionsKey = minecraftVersion + "|" + loader;
-
-                var previous = SelectedIrisLoaderVersion?.Version;
-                IrisLoaderVersions.Clear();
-                foreach (var version in versions.Versions.Take(60))
-                    IrisLoaderVersions.Add(new IrisLoaderVersionItem(version.Version, version.Tag));
-
-                _updatingIrisSelection = true;
-                try
-                {
-                    SelectedIrisLoaderVersion =
-                        IrisLoaderVersions.FirstOrDefault(candidate =>
-                            string.Equals(candidate.Version, previous, StringComparison.Ordinal)) ??
-                        IrisLoaderVersions.FirstOrDefault();
-                }
-                finally
-                {
-                    _updatingIrisSelection = false;
-                }
-            }
-
-            var plan = await IrisCatalog.ResolveAsync(minecraftVersion, loader, cts.Token);
+            var versions = await IrisCatalog.GetVersionsAsync(minecraftVersion, loader, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
 
-            if (!string.Equals(SelectedRemoteVersion?.Id, minecraftVersion, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(SelectedIrisLoader?.Key, loader, StringComparison.OrdinalIgnoreCase))
+            if (!IsCurrentIrisContext(minecraftVersion, loader)) return;
+
+            _irisVersionsKey = key;
+
+            var previous = SelectedIrisVersion?.Entry.Id;
+            IrisVersions.Clear();
+            foreach (var version in versions)
+                IrisVersions.Add(new IrisVersionItem(version));
+
+            _updatingIrisSelection = true;
+            try
             {
-                return;
+                SelectedIrisVersion =
+                    IrisVersions.FirstOrDefault(candidate =>
+                        string.Equals(candidate.Entry.Id, previous, StringComparison.Ordinal)) ??
+                    IrisVersions.FirstOrDefault();
+            }
+            finally
+            {
+                _updatingIrisSelection = false;
             }
 
-            if (plan is null)
+            if (SelectedIrisVersion is null)
             {
-                _irisLoadedKey = null;
+                _irisVersionsKey = null;
                 IrisStatus = $"Modrinth 上没有 {minecraftVersion} 的 Iris 版本";
                 return;
             }
 
-            _irisPlan = plan;
-            _irisLoadedKey = key;
-
-            var prerequisites = plan.Dependencies.Count == 0
-                ? "无额外前置"
-                : "前置：" + string.Join("、", plan.Dependencies.Select(dependency => dependency.DisplayName));
-
-            IrisStatus = $"Iris {plan.DisplayVersion}（{prerequisites}）";
+            await ResolveIrisPlanCoreAsync(SelectedIrisVersion, minecraftVersion, loader, cts.Token);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception)
         {
-            if (!string.Equals(SelectedRemoteVersion?.Id, minecraftVersion, StringComparison.OrdinalIgnoreCase))
-                return;
+            if (!IsCurrentIrisContext(minecraftVersion, loader)) return;
 
-            _irisLoadedKey = null;
-            IrisStatus = "获取 Iris 信息失败：" + exception.Message;
-            LauncherLog.Warn($"获取 Iris 信息失败：{exception.Message}");
+            _irisVersionsKey = null;
+            IrisStatus = "获取 Iris 版本失败：" + exception.Message;
+            LauncherLog.Warn($"获取 Iris 版本失败：{exception.Message}");
         }
         finally
         {
-            if (cts is not null)
-            {
-                if (ReferenceEquals(_irisCts, cts))
-                {
-                    _irisCts = null;
-                    IsIrisLoading = false;
-                }
-
-                cts.Dispose();
-            }
+            CompleteIrisLoad(cts);
         }
     }
+
+    /// <summary>用户切换 Iris 版本时只重新解析该版本的前置。</summary>
+    private async Task ResolveIrisPlanAsync(IrisVersionItem? version)
+    {
+        if (version is null) return;
+
+        var item = SelectedRemoteVersion;
+        var loader = SelectedIrisLoader;
+        if (item is null || loader is null) return;
+
+        CancellationTokenSource? cts = null;
+        try
+        {
+            CancelIrisLoading();
+            cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            _irisCts = cts;
+
+            IsIrisLoading = true;
+            _irisPlan = null;
+            IrisStatus = $"正在解析 Iris {version.DisplayVersion} 的前置…";
+            NotifyIrisStateChanged();
+
+            await ResolveIrisPlanCoreAsync(version, item.Id, loader.Key, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            if (!IsCurrentIrisContext(item.Id, loader.Key)) return;
+
+            IrisStatus = "获取 Iris 前置失败：" + exception.Message;
+            LauncherLog.Warn($"获取 Iris 前置失败：{exception.Message}");
+        }
+        finally
+        {
+            CompleteIrisLoad(cts);
+        }
+    }
+
+    private async Task ResolveIrisPlanCoreAsync(
+        IrisVersionItem version,
+        string minecraftVersion,
+        string loader,
+        CancellationToken cancellationToken)
+    {
+        var plan = await IrisCatalog.ResolveAsync(version.Entry, minecraftVersion, loader, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!IsCurrentIrisContext(minecraftVersion, loader) ||
+            !ReferenceEquals(SelectedIrisVersion, version))
+        {
+            return;
+        }
+
+        if (plan is null)
+        {
+            _irisPlan = null;
+            IrisStatus = "无法解析 Iris 的前置";
+            return;
+        }
+
+        _irisPlan = plan;
+
+        IrisStatus = plan.Dependencies.Count == 0
+            ? "无需额外前置"
+            : "需要 " + string.Join("、", plan.Dependencies.Select(dependency => dependency.DisplayName));
+
+        NotifyIrisStateChanged();
+        RefreshShaderVersionName();
+    }
+
+    private void CompleteIrisLoad(CancellationTokenSource? cts)
+    {
+        if (cts is null) return;
+
+        if (ReferenceEquals(_irisCts, cts))
+        {
+            _irisCts = null;
+            IsIrisLoading = false;
+        }
+
+        cts.Dispose();
+    }
+
+    private bool IsCurrentIrisContext(string minecraftVersion, string loader)
+        => string.Equals(SelectedRemoteVersion?.Id, minecraftVersion, StringComparison.OrdinalIgnoreCase) &&
+           string.Equals(SelectedIrisLoader?.Key, loader, StringComparison.OrdinalIgnoreCase);
 
     private void BuildIrisLoaderOptions(string minecraftVersion)
     {
@@ -230,7 +442,13 @@ public partial class MainViewModel
 
         _irisOptionsVersion = minecraftVersion;
 
-        var previous = SelectedIrisLoader?.Key;
+        var preferred = SelectedIrisLoader?.Key;
+        if (string.IsNullOrWhiteSpace(preferred) &&
+            _selectedLoaderKey is "fabric" or "neoforge")
+        {
+            preferred = _selectedLoaderKey;
+        }
+
         var options = new List<IrisLoaderOption> { new("fabric", "Fabric") };
 
         // Iris 的原生 NeoForge 构建从 1.21 开始提供；更早版本只保留 Fabric。
@@ -245,21 +463,27 @@ public partial class MainViewModel
 
             SelectedIrisLoader =
                 IrisLoaderOptions.FirstOrDefault(candidate =>
-                    string.Equals(candidate.Key, previous, StringComparison.OrdinalIgnoreCase)) ??
+                    string.Equals(candidate.Key, preferred, StringComparison.OrdinalIgnoreCase)) ??
                 IrisLoaderOptions[0];
         }
         finally
         {
             _updatingIrisSelection = false;
         }
+
+        OnPropertyChanged(nameof(IsIrisFabricSelected));
+        OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
+        OnPropertyChanged(nameof(IsIrisNeoForgeAvailable));
     }
+
+    // ------------------------------------------------------------ 安装 Iris
 
     [RelayCommand]
     private async Task InstallIrisAsync()
     {
         if (SelectedRemoteVersion is not { } item ||
             SelectedIrisLoader is not { } loaderOption ||
-            SelectedIrisLoaderVersion is not { } loaderVersionItem ||
+            SelectedIrisVersion is not { } irisVersion ||
             _irisPlan is not { } plan ||
             IsBusy || IsLaunching)
         {
@@ -267,13 +491,15 @@ public partial class MainViewModel
         }
 
         var loader = loaderOption.Key;
-        var loaderVersion = loaderVersionItem.Version;
-        var displayName = loaderOption.Name;
-        var instanceName = VersionNaming.Normalize(
-            $"{item.Id}-Iris {plan.DisplayVersion} {loaderOption.Name}");
-        if (instanceName.Length == 0) return;
+        var instanceName = VersionNaming.Normalize(ShaderVersionName);
+        if (instanceName.Length == 0)
+        {
+            ShowNotice("无法安装", "请先填写版本名。");
+            return;
+        }
 
-        if (Directory.Exists(Path.Combine(MinecraftDirectory, "versions", instanceName)))
+        if (HasDuplicateShaderVersionName ||
+            Directory.Exists(Path.Combine(MinecraftDirectory, "versions", instanceName)))
         {
             ShowNotice("无法安装", $"版本 “{instanceName}” 已存在。");
             return;
@@ -288,7 +514,8 @@ public partial class MainViewModel
         CurrentPage = AppPage.Download;
         EnterTaskSection(leaveVersionDetail: true);
         Status = $"正在安装 Iris {plan.DisplayVersion}...";
-        LauncherLog.Info($"开始安装 Iris {plan.DisplayVersion}（{displayName} {loaderVersion}）→ {instanceName}");
+        LauncherLog.Info(
+            $"开始安装 Iris {plan.DisplayVersion}（{loaderOption.Name}）→ {instanceName}");
 
         const double vanillaPhase = 55.0;
         var installerRunning = false;
@@ -356,6 +583,18 @@ public partial class MainViewModel
 
             task.SpeedMeter.Reset();
             NotifyDownloadStats();
+
+            // 光影页不提供加载器版本：优先沿用「加载器」页已选的版本，否则取最新稳定版。
+            task.StatusText = $"正在获取 {loaderOption.Name} 版本...";
+            Status = task.StatusText;
+            NotifyDownloadStats();
+
+            var loaderVersion = await ResolveIrisLoaderVersionAsync(item.Id, loader, task.Token);
+            if (string.IsNullOrWhiteSpace(loaderVersion))
+            {
+                throw new InvalidOperationException(
+                    $"没有找到 {loaderOption.Name} 在 {item.Id} 上的可用版本。");
+            }
 
             string? javaPath = null;
             var javaMajor = 0;
@@ -483,6 +722,7 @@ public partial class MainViewModel
             if (local is not null) SelectedVersion = local;
 
             UpdateRemoteInstalledStatus();
+            OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
             task.Percent = 100;
             FinishTask(task, DownloadTaskState.Completed, $"Iris {plan.DisplayVersion} 安装完成");
             Status = $"Iris {plan.DisplayVersion} 安装完成";
@@ -505,5 +745,26 @@ public partial class MainViewModel
         {
             creepTimer.Stop();
         }
+    }
+
+    /// <summary>光影页不选加载器版本：优先复用「加载器」页的选择，否则取最新稳定版。</summary>
+    private async Task<string?> ResolveIrisLoaderVersionAsync(
+        string minecraftVersion,
+        string loader,
+        CancellationToken cancellationToken)
+    {
+        if (string.Equals(_selectedLoaderKey, loader, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(_selectedLoaderVersion))
+        {
+            return _selectedLoaderVersion;
+        }
+
+        var result = await LoaderVersionCatalog.LoadAsync(
+            loader, minecraftVersion, ResolveLoaderMirror(loader), cancellationToken);
+
+        return result.Versions
+                   .FirstOrDefault(version => string.Equals(version.Tag, "稳定", StringComparison.Ordinal))
+                   ?.Version ??
+               result.Versions.FirstOrDefault()?.Version;
     }
 }

@@ -40,6 +40,18 @@ public partial class MainViewModel
 
     public RangeObservableCollection<LoaderVersionListRowViewModel> ShaderVersionRows { get; } = new();
 
+    /// <summary>
+    /// 实际会装进版本的加载器：加载器页显式选过就以它为准，
+    /// 只选了 Iris 时由分组决定（Fabric / NeoForge）。OptiFine 单独安装仍是原版。
+    /// </summary>
+    private string? EffectiveLoaderKey =>
+        _selectedLoaderKey ?? (_selectedIrisGroupKey switch
+        {
+            "iris-fabric" => "fabric",
+            "iris-neoforge" => "neoforge",
+            _ => null,
+        });
+
     // ------------------------------------------------------------ 底部统一下载按钮
 
     public string ShaderPrimaryActionText
@@ -102,6 +114,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(CanInstallIris));
         OnPropertyChanged(nameof(CanInstallShader));
         OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        OnPropertyChanged(nameof(DownloadIconName));
         NotifyPrimaryDownloadChanged();
     }
 

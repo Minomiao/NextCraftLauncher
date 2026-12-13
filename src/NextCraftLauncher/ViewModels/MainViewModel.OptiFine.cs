@@ -64,6 +64,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(IsOptiFineForgePair));
         OnPropertyChanged(nameof(ShaderPrimaryActionText));
         OnPropertyChanged(nameof(CanInstallShader));
+        OnPropertyChanged(nameof(DownloadIconName));
 
         if (_updatingOptiFineSelection || _selectingShaderRow) return;
 

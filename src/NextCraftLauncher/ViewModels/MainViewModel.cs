@@ -965,9 +965,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>下载详情页的大图标：选了加载器时用加载器图标，否则按原版版本类型。</summary>
+    /// <summary>
+    /// 下载详情页的大图标：加载器优先。只选了光影时加载器还没选过，
+    /// 但版本一定会带上光影要求的加载器，所以这里同样按加载器显示。
+    /// </summary>
     public string DownloadIconName =>
-        VersionIcon.NameForLoader(_selectedLoaderKey)
+        VersionIcon.NameForLoader(EffectiveLoaderKey)
         ?? VersionIcon.NameForType(SelectedRemoteVersion?.Type);
 
     public bool CanManageSelectedVersion =>

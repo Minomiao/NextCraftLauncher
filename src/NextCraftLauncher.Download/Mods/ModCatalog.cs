@@ -571,7 +571,7 @@ public static class ModCatalog
     /// 官方源与镜像赛跑：先问上次成功的那个，2.5 秒内没回应就同时问另一个，
     /// 谁先成功用谁；成功的源会被记住。比固定顺序重试少一次超时等待。
     /// </summary>
-    private static async Task<JsonDocument> GetJsonAsync(
+    internal static async Task<JsonDocument> GetJsonAsync(
         string url,
         CancellationToken cancellationToken,
         string? apiKey = null)

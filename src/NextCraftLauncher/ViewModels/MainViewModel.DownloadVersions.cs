@@ -231,6 +231,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         IsVersionDetailShaderTabSelected = true;
         _ = LoadOptiFineVersionsAsync();
+        _ = LoadIrisInfoAsync();
     }
 
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
@@ -241,6 +242,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _optiFineLoadedVersion = null;
         OptiFineVersions.Clear();
         SelectedOptiFineVersion = null;
+        ResetIrisState();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;

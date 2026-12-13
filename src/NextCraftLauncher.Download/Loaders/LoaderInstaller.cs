@@ -27,6 +27,9 @@ public sealed class LoaderInstallOptions
     /// <summary>可选的 Fabric API 版本；安装完成后会下载到 mods 目录。</summary>
     public string? FabricApiVersion { get; init; }
 
+    /// <summary>加载器装好后一并放进 mods 的模组（例如 Iris 与 Sodium）。</summary>
+    public IReadOnlyList<LoaderExtraMod> ExtraMods { get; init; } = Array.Empty<LoaderExtraMod>();
+
     /// <summary>版本隔离：为 true 时 mods 放在版本目录下，否则放在游戏根目录。</summary>
     public bool IsolateVersion { get; init; }
 
@@ -52,6 +55,14 @@ public sealed record LoaderInstallProgress(
 
 public sealed record LoaderInstallResult(string VersionId, string VersionDirectory);
 
+/// <summary>加载器安装完成后要下载到 mods 的附加模组。</summary>
+public sealed record LoaderExtraMod(
+    string DisplayName,
+    string FileName,
+    IReadOnlyList<string> DownloadUrls,
+    string? Sha1 = null,
+    long Size = 0);
+
 /// <summary>
 /// 安装模组加载器：
 /// <list type="bullet">
@@ -69,7 +80,7 @@ public static class LoaderInstaller
         PropertyNameCaseInsensitive = true,
     };
 
-    public static Task<LoaderInstallResult> InstallAsync(
+    public static async Task<LoaderInstallResult> InstallAsync(
         string minecraftDirectory,
         string minecraftVersion,
         string loader,
@@ -86,15 +97,23 @@ public static class LoaderInstaller
                 nameof(options));
         }
 
-        return loader.ToLowerInvariant() switch
+        var result = loader.ToLowerInvariant() switch
         {
-            "fabric" => InstallFabricAsync(
+            "fabric" => await InstallFabricAsync(
                 minecraftDirectory, minecraftVersion, loaderVersion, options, cancellationToken),
-            "forge" or "neoforge" => InstallWithInstallerAsync(
+            "forge" or "neoforge" => await InstallWithInstallerAsync(
                 minecraftDirectory, minecraftVersion, loader.ToLowerInvariant(), loaderVersion,
                 options, cancellationToken),
             _ => throw new ArgumentException($"不支持的加载器：{loader}", nameof(loader)),
         };
+
+        if (options.ExtraMods.Count > 0)
+        {
+            await InstallExtraModsAsync(
+                minecraftDirectory, result.VersionDirectory, options, cancellationToken);
+        }
+
+        return result;
     }
 
     // ---------------------------------------------------------------- Fabric
@@ -270,6 +289,56 @@ public static class LoaderInstaller
             cancellationToken: cancellationToken);
 
         LauncherLog.Info($"Fabric API {apiVersion} → {destination}");
+    }
+
+    /// <summary>把 Iris、Sodium 等附加模组下载到与版本隔离设置一致的 mods 目录。</summary>
+    private static async Task InstallExtraModsAsync(
+        string minecraftDirectory,
+        string versionDirectory,
+        LoaderInstallOptions options,
+        CancellationToken cancellationToken)
+    {
+        var client = options.Client ?? DownloadClient.Shared;
+        var modsDirectory = Path.Combine(
+            options.IsolateVersion ? versionDirectory : minecraftDirectory, "mods");
+        Directory.CreateDirectory(modsDirectory);
+
+        foreach (var mod in options.ExtraMods)
+        {
+            if (string.IsNullOrWhiteSpace(mod.FileName) || mod.DownloadUrls.Count == 0) continue;
+
+            options.Progress?.Report(new LoaderInstallProgress(
+                $"正在下载 {mod.DisplayName}…", 99, MinecraftDownloadStage.Finalizing));
+
+            var destination = Path.Combine(modsDirectory, mod.FileName);
+            var lastReportTicks = 0L;
+            var modProgress = new ForwardProgress<DownloadProgress>(report =>
+            {
+                var now = Environment.TickCount64;
+                if (now - lastReportTicks < 100) return;
+                lastReportTicks = now;
+
+                options.Progress?.Report(new LoaderInstallProgress(
+                    $"正在下载 {mod.DisplayName}…", 99, MinecraftDownloadStage.Finalizing)
+                {
+                    BytesDownloaded = report.BytesReceived,
+                });
+            });
+
+            var urls = new List<string>();
+            foreach (var url in mod.DownloadUrls)
+                urls.AddRange(DownloadUrlResolver.Build(url, options.Mirror));
+
+            await client.DownloadFileAsync(
+                urls,
+                destination,
+                mod.Sha1,
+                mod.Size > 0 ? mod.Size : null,
+                modProgress,
+                cancellationToken: cancellationToken);
+
+            LauncherLog.Info($"{mod.DisplayName} → {destination}");
+        }
     }
 
     private static async Task DownloadLibraryAsync(

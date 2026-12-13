@@ -759,7 +759,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_versionNameEdited) return;
 
-        SetVersionName(IsVersionDetailShaderTabSelected
+        SetVersionName(DrivesShaderAction
             ? BuildShaderDefaultName()
             : VersionNaming.BuildDefault(
                 SelectedRemoteVersion?.Id ?? string.Empty,

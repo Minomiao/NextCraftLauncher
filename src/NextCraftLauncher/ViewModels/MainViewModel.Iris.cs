@@ -89,17 +89,24 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>已经选了光影：即使人停在加载器页，主按钮也应按光影处理。</summary>
+    public bool HasShaderSelection =>
+        _selectedIrisEntry is not null || SelectedOptiFineVersion is not null;
+
+    /// <summary>主按钮与默认版本名走光影流程：切到光影页，或当前已经选了光影。</summary>
+    private bool DrivesShaderAction => IsVersionDetailShaderTabSelected || HasShaderSelection;
+
     public ICommand PrimaryDownloadCommand =>
-        IsVersionDetailShaderTabSelected ? InstallShaderCommand : DownloadSelectedCommand;
+        DrivesShaderAction ? InstallShaderCommand : DownloadSelectedCommand;
 
     public string PrimaryDownloadText =>
-        IsVersionDetailShaderTabSelected ? ShaderPrimaryActionText : "下载选中版本";
+        DrivesShaderAction ? ShaderPrimaryActionText : "下载选中版本";
 
     public bool CanPrimaryDownload =>
-        IsVersionDetailShaderTabSelected ? CanInstallShader : CanDownloadSelected;
+        DrivesShaderAction ? CanInstallShader : CanDownloadSelected;
 
     public bool HasDuplicatePrimaryVersionName =>
-        IsVersionDetailShaderTabSelected ? HasDuplicateShaderVersionName : HasDuplicateVersionName;
+        DrivesShaderAction ? HasDuplicateShaderVersionName : HasDuplicateVersionName;
 
     private void NotifyPrimaryDownloadChanged()
     {
@@ -111,6 +118,7 @@ public partial class MainViewModel
 
     private void NotifyShaderStateChanged()
     {
+        OnPropertyChanged(nameof(HasShaderSelection));
         OnPropertyChanged(nameof(CanInstallIris));
         OnPropertyChanged(nameof(CanInstallShader));
         OnPropertyChanged(nameof(ShaderPrimaryActionText));

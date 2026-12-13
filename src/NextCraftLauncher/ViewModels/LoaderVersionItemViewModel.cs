@@ -12,16 +12,21 @@ public sealed partial class LoaderVersionItemViewModel : ObservableObject
         string? tag,
         string loaderKey,
         Action<LoaderVersionItemViewModel> select,
-        bool isSelected = false)
+        bool isSelected = false,
+        string? key = null)
     {
         Version = version;
         Tag = tag;
         LoaderKey = loaderKey;
+        Key = key ?? version;
         _isSelected = isSelected;
         SelectCommand = new RelayCommand(() => select(this));
     }
 
     public string Version { get; }
+
+    /// <summary>唯一标识；行上显示的是 <see cref="Version"/>，查找时用这个。</summary>
+    public string Key { get; }
 
     public string? Tag { get; }
 

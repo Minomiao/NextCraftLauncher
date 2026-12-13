@@ -244,11 +244,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsVersionDetailShaderTabSelected = true;
         RefreshDefaultVersionName();
         NotifyPrimaryDownloadChanged();
-
-        if (SelectedShaderLoaderKind == ShaderLoaderKind.OptiFine)
-            _ = LoadOptiFineVersionsAsync();
-        else
-            _ = LoadIrisInfoAsync();
+        _ = LoadShaderVersionsAsync();
     }
 
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
@@ -256,8 +252,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SelectedRemoteVersion = item;
         IsRemoteVersionDetailOpen = true;
         IsVersionDetailShaderTabSelected = false;
-        ClearOptiFineState();
-        ResetIrisState();
+        ResetShaderState();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;
@@ -397,6 +392,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (group.IsLoading) return "正在获取版本列表…";
         if (!string.IsNullOrEmpty(group.ErrorText)) return $"获取失败：{group.ErrorText}";
+
+        if (!string.IsNullOrEmpty(group.StatusText) &&
+            !string.Equals(group.StatusText, "无可用版本", StringComparison.Ordinal) &&
+            !string.Equals(group.StatusText, "加载中…", StringComparison.Ordinal))
+        {
+            return group.StatusText;
+        }
+
         return $"该版本没有可用的 {group.DisplayName} 版本";
     }
 
@@ -664,7 +667,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasDuplicateVersionName));
         OnPropertyChanged(nameof(IsOptiFineForgePair));
         OnPropertyChanged(nameof(ShaderPrimaryActionText));
-        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
 
         RefreshCrossLoaderFilter();
         NotifyPrimaryDownloadChanged();
@@ -724,6 +726,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void ToggleLoaderGroup(LoaderVersionGroupViewModel group)
     {
+        if (ShaderGroups.Contains(group))
+        {
+            group.IsExpanded = !group.IsExpanded;
+            RebuildShaderVersionRows();
+            return;
+        }
+
         group.IsExpanded = !group.IsExpanded;
         UpdateLoaderGroupRows(group);
     }

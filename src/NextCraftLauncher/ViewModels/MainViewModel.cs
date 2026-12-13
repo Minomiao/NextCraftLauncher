@@ -365,7 +365,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IReadOnlyList<LoaderVersion> versions)
     {
         if (!string.Equals(loaderKey, "forge", StringComparison.OrdinalIgnoreCase) ||
-            SelectedShaderLoaderKind != ShaderLoaderKind.OptiFine ||
             SelectedOptiFineVersion is not { } optifine)
         {
             return versions;

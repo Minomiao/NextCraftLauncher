@@ -45,7 +45,6 @@ public partial class MainViewModel
 
     /// <summary>选中的 OptiFine 与加载器页的 Forge 版本是否构成可安装组合。</summary>
     public bool IsOptiFineForgePair =>
-        SelectedShaderLoaderKind == ShaderLoaderKind.OptiFine &&
         SelectedOptiFineVersion is { } selected &&
         string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(_selectedLoaderVersion) &&
@@ -66,15 +65,42 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(ShaderPrimaryActionText));
         OnPropertyChanged(nameof(CanInstallShader));
 
-        if (_updatingOptiFineSelection) return;
+        if (_updatingOptiFineSelection || _selectingShaderRow) return;
 
+        UpdateOptiFineGroupSelection();
         RefreshCrossLoaderFilter();
         RefreshDefaultVersionName();
         NotifyPrimaryDownloadChanged();
     }
 
+    /// <summary>把 OptiFine 选中状态同步到分组标题与行高亮。</summary>
+    private void UpdateOptiFineGroupSelection()
+    {
+        var group = ShaderGroups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, "optifine", StringComparison.Ordinal));
+        if (group is null) return;
+
+        group.SelectedVersionText = SelectedOptiFineVersion?.DisplayName;
+
+        foreach (var version in group.Versions)
+        {
+            version.IsSelected = SelectedOptiFineVersion is { } selected &&
+                                 string.Equals(version.Key, selected.Version.InstanceName, StringComparison.Ordinal);
+        }
+
+        RebuildShaderVersionRows();
+    }
+
     partial void OnIsOptiFineLoadingChanged(bool value)
     {
+        var group = ShaderGroups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, "optifine", StringComparison.Ordinal));
+        if (group is not null)
+        {
+            group.IsLoading = value;
+            RebuildShaderVersionRows();
+        }
+
         OnPropertyChanged(nameof(CanInstallOptiFine));
         OnPropertyChanged(nameof(CanInstallShader));
         NotifyPrimaryDownloadChanged();
@@ -137,6 +163,7 @@ public partial class MainViewModel
         {
             _optiFineLoadedVersion = null;
             OptiFineStatus = "获取 OptiFine 版本失败：" + exception.Message;
+            UpdateOptiFineGroupRows(Array.Empty<OptiFineVersionItemViewModel>(), OptiFineStatus);
             LauncherLog.Warn($"获取 OptiFine 版本失败：{exception.Message}");
         }
         finally
@@ -157,6 +184,8 @@ public partial class MainViewModel
                 : SelectedRemoteVersion is { } remote
                     ? $"OptiFine 没有 {remote.Id} 的可用版本"
                     : "OptiFine 没有可用版本";
+
+            UpdateOptiFineGroupRows(Array.Empty<OptiFineVersionItemViewModel>(), OptiFineStatus);
             return;
         }
 
@@ -197,10 +226,41 @@ public partial class MainViewModel
         var target = previous is not null &&
                      filtered.Any(item => item.Version == previous.Version)
             ? filtered.First(item => item.Version == previous.Version)
-            : filtered.FirstOrDefault();
+            : null;
 
         SetSelectedOptiFineVersion(target);
         OptiFineStatus = status;
+        UpdateOptiFineGroupRows(filtered, status);
+    }
+
+    /// <summary>把过滤后的 OptiFine 版本同步到光影页的 OptiFine 分组。</summary>
+    private void UpdateOptiFineGroupRows(
+        IReadOnlyList<OptiFineVersionItemViewModel> filtered,
+        string status)
+    {
+        var group = ShaderGroups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, "optifine", StringComparison.Ordinal));
+        if (group is null) return;
+
+        group.Versions.Clear();
+        foreach (var item in filtered)
+        {
+            group.Versions.Add(new LoaderVersionItemViewModel(
+                item.DisplayName,
+                item.IsPreview ? "预览版" : null,
+                "optifine",
+                SelectShaderVersion,
+                SelectedOptiFineVersion is { } selected && selected.Version == item.Version,
+                item.Version.InstanceName));
+        }
+
+        group.IsLoading = IsOptiFineLoading;
+        group.IsAvailable = group.Versions.Count > 0;
+        group.StatusText = status;
+        group.SelectedVersionText = SelectedOptiFineVersion?.DisplayName;
+        if (!group.IsAvailable) group.IsExpanded = false;
+
+        RebuildShaderVersionRows();
     }
 
     /// <summary>两个页面共用同一套兼容性：Forge 版本与 OptiFine 版本互相过滤。</summary>
@@ -208,12 +268,15 @@ public partial class MainViewModel
     {
         if (_refreshingCrossLoaderFilter) return;
 
+        if (SelectedRemoteVersion is { } remote)
+            EnsureShaderGroups(remote.Id);
+
         _refreshingCrossLoaderFilter = true;
         try
         {
+            ApplyIrisGroupFilters();
             RebuildOptiFineList();
             ReapplyForgeFilter();
-            SyncIrisLoaderWithMainSelection();
         }
         finally
         {
@@ -224,10 +287,6 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(ShaderPrimaryActionText));
         OnPropertyChanged(nameof(CanInstallShader));
         OnPropertyChanged(nameof(CanInstallIris));
-        OnPropertyChanged(nameof(IrisCompatibilityWarning));
-        OnPropertyChanged(nameof(HasIrisCompatibilityWarning));
-        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
-        OnPropertyChanged(nameof(IsIrisBaseLoaderEditable));
 
         RefreshDefaultVersionName();
         NotifyPrimaryDownloadChanged();

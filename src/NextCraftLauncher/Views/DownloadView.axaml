@@ -425,13 +425,45 @@
                                 </ListBox>
                             </Grid>
 
-                            <!-- 光影：预留给 Iris / OptiFine 安装 -->
-                            <TextBlock Grid.Row="2"
-                                       Text="Iris / OptiFine 安装待接入"
-                                       Classes="placeholder"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding IsVersionDetailShaderTabSelected}" />
+                            <!-- 光影加载器：Iris / OptiFine -->
+                            <ScrollViewer Grid.Row="2"
+                                          Margin="0,0,16,0"
+                                          VerticalScrollBarVisibility="Auto"
+                                          IsVisible="{Binding IsVersionDetailShaderTabSelected}">
+                                <StackPanel Spacing="12">
+                                    <Border Classes="card" Padding="16">
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="OptiFine" Classes="subsection" />
+                                            <TextBlock Text="独立版本，不需要 Forge；安装器会直接生成 OptiFine 版本。"
+                                                       Classes="caption"
+                                                       TextWrapping="Wrap" />
+
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <ComboBox Classes="toolbar"
+                                                          ItemsSource="{Binding OptiFineVersions}"
+                                                          SelectedItem="{Binding SelectedOptiFineVersion, Mode=TwoWay}"
+                                                          HorizontalAlignment="Stretch">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:OptiFineVersionItemViewModel">
+                                                            <TextBlock Text="{Binding DisplayName}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <Button Grid.Column="1"
+                                                        Classes="primary"
+                                                        Content="安装 OptiFine"
+                                                        Height="32"
+                                                        Padding="18,0"
+                                                        Command="{Binding InstallOptiFineCommand}"
+                                                        IsEnabled="{Binding CanInstallOptiFine}" />
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding OptiFineStatus}"
+                                                       Classes="meta" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
 
                             <!-- 与列表行右缘统一为 16 -->
                             <Grid Grid.Row="3" RowDefinitions="Auto,Auto" RowSpacing="8"

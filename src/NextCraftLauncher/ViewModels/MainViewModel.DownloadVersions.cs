@@ -227,13 +227,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ShowVersionDetailLoaderTab() => IsVersionDetailShaderTabSelected = false;
 
     [RelayCommand]
-    private void ShowVersionDetailShaderTab() => IsVersionDetailShaderTabSelected = true;
+    private void ShowVersionDetailShaderTab()
+    {
+        IsVersionDetailShaderTabSelected = true;
+        _ = LoadOptiFineVersionsAsync();
+    }
 
     private void SelectRemoteVersion(RemoteVersionItemViewModel item)
     {
         SelectedRemoteVersion = item;
         IsRemoteVersionDetailOpen = true;
         IsVersionDetailShaderTabSelected = false;
+        _optiFineLoadedVersion = null;
+        OptiFineVersions.Clear();
+        SelectedOptiFineVersion = null;
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;

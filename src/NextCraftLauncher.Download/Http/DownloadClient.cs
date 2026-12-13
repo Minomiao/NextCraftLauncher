@@ -43,6 +43,12 @@ public sealed class DownloadClient : IDisposable
     /// </summary>
     private static readonly TimeSpan MetadataIdleTimeout = TimeSpan.FromSeconds(8);
 
+    /// <summary>单个分片失败后的最大尝试次数；每次换一个下载源。</summary>
+    private const int SegmentAttempts = 3;
+
+    /// <summary>分片读取的停滞超时；比单连接短，慢分片能尽快换源重试。</summary>
+    private static readonly TimeSpan SegmentIdleTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>
     /// 小文件用更短的停滞超时。几百 KB 的文件正常几秒内就该有数据，
     /// 沿用 20 秒会让「只剩几个文件」的阶段看起来完全定住。
@@ -300,7 +306,7 @@ public sealed class DownloadClient : IDisposable
                 {
                     return await DownloadFromUrlAsync(
                         url, fullPath, partPath, expectedSha1, expectedSize, progress, hasAlternatives, tuning,
-                        cancellationToken);
+                        candidates, cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -340,7 +346,7 @@ public sealed class DownloadClient : IDisposable
             {
                 return await DownloadFromUrlAsync(
                     url, fullPath, partPath, expectedSha1, expectedSize, progress,
-                    hasAlternatives: true, tuning, cancellationToken);
+                    hasAlternatives: true, tuning, urls, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -850,6 +856,7 @@ public sealed class DownloadClient : IDisposable
         IProgress<DownloadProgress>? progress,
         bool hasAlternatives,
         DownloadTuning? tuning,
+        IReadOnlyList<string> sources,
         CancellationToken cancellationToken)
     {
         var maxSegments = tuning?.MaxSegments ?? MaxSegments;
@@ -867,7 +874,7 @@ public sealed class DownloadClient : IDisposable
                 {
                     return await DownloadInSegmentsAsync(
                         url, destinationPath, partPath, expectedSha1, segmentedTotal, segments, progress,
-                        tuning?.Budget, cancellationToken);
+                        tuning?.Budget, sources, cancellationToken);
                 }
                 catch (RangeNotSupportedException)
                 {
@@ -1047,6 +1054,7 @@ public sealed class DownloadClient : IDisposable
         int segments,
         IProgress<DownloadProgress>? progress,
         DownloadConnectionBudget? budget,
+        IReadOnlyList<string> sources,
         CancellationToken cancellationToken)
     {
         var chunk = totalSize / segments;
@@ -1071,57 +1079,100 @@ public sealed class DownloadClient : IDisposable
 
             try
             {
-                using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Range = new RangeHeaderValue(start, end);
+                Exception? lastError = null;
 
-                idle.CancelAfter(IdleTimeout);
-                using var response = await _httpClient.SendAsync(
-                    request, HttpCompletionOption.ResponseHeadersRead, idle.Token);
-
-                // 服务器忽略 Range 时会回 200 并带上整个文件，这种情况必须退回单连接。
-                if (response.StatusCode != HttpStatusCode.PartialContent)
-                    throw new RangeNotSupportedException();
-
-                response.EnsureSuccessStatusCode();
-
-                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var target = new FileStream(
-                    segmentPath, FileMode.Create, FileAccess.Write, FileShare.Read, BufferSize, useAsync: true);
-
-                var buffer = new byte[BufferSize];
-                long written = 0;
-                while (true)
+                // 单个分片失败不应拖垮整个文件：换一个下载源原地重试，
+                // 避免一两个慢分片把整个文件的尾巴拖住。
+                for (var attempt = 0; attempt < SegmentAttempts; attempt++)
                 {
-                    int read;
+                    var source = sources[(index + attempt) % sources.Count];
+
                     try
                     {
-                        idle.CancelAfter(IdleTimeout);
-                        read = await source.ReadAsync(buffer, idle.Token);
+                        await DownloadSegmentOnceAsync(index, source, segmentPath, start, end, length);
+                        return;
                     }
-                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
-                        throw new TimeoutException($"下载 {url} 停滞超过 {IdleTimeout.TotalSeconds:0} 秒。");
+                        throw;
                     }
+                    catch (RangeNotSupportedException)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        lastError = exception;
+                        if (File.Exists(segmentPath)) File.Delete(segmentPath);
+                        Interlocked.Exchange(ref received[index], 0);
 
-                    if (read == 0) break;
-
-                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                    written += read;
-                    Interlocked.Exchange(ref received[index], written);
-
-                    long sum = 0;
-                    foreach (ref var value in received.AsSpan()) sum += value;
-                    progress?.Report(new DownloadProgress(fileName, sum, totalSize));
+                        if (attempt < SegmentAttempts - 1)
+                            await Task.Delay(300 * (attempt + 1), cancellationToken);
+                    }
                 }
 
-                if (written != length)
-                    throw new InvalidDataException($"分片大小不匹配：期望 {length}，实际 {written}。");
+                throw lastError ?? new IOException($"分片 {index} 下载失败。");
             }
             finally
             {
                 budget?.Release();
             }
+        }
+
+        async Task DownloadSegmentOnceAsync(
+            int index,
+            string source,
+            string segmentPath,
+            long start,
+            long end,
+            long length)
+        {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, source);
+            request.Headers.Range = new RangeHeaderValue(start, end);
+
+            idle.CancelAfter(SegmentIdleTimeout);
+            using var response = await _httpClient.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, idle.Token);
+
+            // 服务器忽略 Range 时会回 200 并带上整个文件，这种情况必须退回单连接。
+            if (response.StatusCode != HttpStatusCode.PartialContent)
+                throw new RangeNotSupportedException();
+
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var target = new FileStream(
+                segmentPath, FileMode.Create, FileAccess.Write, FileShare.Read, BufferSize, useAsync: true);
+
+            var buffer = new byte[BufferSize];
+            long written = 0;
+            while (true)
+            {
+                int read;
+                try
+                {
+                    idle.CancelAfter(SegmentIdleTimeout);
+                    read = await stream.ReadAsync(buffer, idle.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException($"下载 {source} 停滞超过 {SegmentIdleTimeout.TotalSeconds:0} 秒。");
+                }
+
+                if (read == 0) break;
+
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                written += read;
+                Interlocked.Exchange(ref received[index], written);
+
+                long sum = 0;
+                foreach (ref var value in received.AsSpan()) sum += value;
+                progress?.Report(new DownloadProgress(fileName, sum, totalSize));
+            }
+
+            if (written != length)
+                throw new InvalidDataException($"分片大小不匹配：期望 {length}，实际 {written}。");
         }
 
         var tasks = new Task[segments];

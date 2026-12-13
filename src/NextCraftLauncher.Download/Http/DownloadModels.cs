@@ -49,11 +49,12 @@ public static class DownloadTuningPresets
 {
     /// <summary>
     /// Mod / 材质包 / 光影 / 整合包文件：普遍只有几十 KB 到几 MB，单连接很容易卡十几秒，
-    /// 因此 256 KB 起分片（最高 128 片），并用 160 条连接的总预算爬升吞吐。
+    /// 因此 256 KB 起分片、每片 128 KB（上限只是防御极端大文件），
+    /// 再用 160 条连接的总预算把剩下的分片铺满，避免最后一个大分片慢慢爬。
     /// </summary>
     public static DownloadTuning Content { get; } = new()
     {
-        MaxSegments = 128,
+        MaxSegments = 4096,
         SegmentedMinimumSize = 256 * 1024,
         MinSegmentSize = 128 * 1024,
         Budget = new DownloadConnectionBudget(160),

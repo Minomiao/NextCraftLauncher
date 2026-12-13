@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -45,9 +46,6 @@ public partial class MainViewModel
     private IrisInstallPlan? _irisPlan;
     private bool _updatingIrisSelection;
 
-    private bool _updatingShaderVersionName;
-    private bool _shaderVersionNameEdited;
-
     // ------------------------------------------------------------ 光影加载器选择
 
     [ObservableProperty] private ShaderLoaderKind _selectedShaderLoaderKind = ShaderLoaderKind.Iris;
@@ -66,87 +64,111 @@ public partial class MainViewModel
     {
         OnPropertyChanged(nameof(IsIrisShaderLoaderSelected));
         OnPropertyChanged(nameof(IsOptiFineShaderLoaderSelected));
+        OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        OnPropertyChanged(nameof(CanInstallShader));
 
-        _shaderVersionNameEdited = false;
-        RefreshShaderVersionName();
+        RefreshDefaultVersionName();
+        ReapplyForgeFilter();
 
         if (value == ShaderLoaderKind.Iris)
             _ = LoadIrisInfoAsync();
         else
             _ = LoadOptiFineVersionsAsync();
+
+        NotifyPrimaryDownloadChanged();
     }
 
-    // ------------------------------------------------------------ 光影版本名
+    // ------------------------------------------------------------ 底部统一下载按钮
 
-    [ObservableProperty] private string _shaderVersionName = string.Empty;
+    public string ShaderPrimaryActionText => SelectedShaderLoaderKind == ShaderLoaderKind.Iris
+        ? "安装 Iris"
+        : IsOptiFineForgePair
+            ? "安装 Forge + OptiFine"
+            : "安装 OptiFine";
+
+    public bool CanInstallShader => SelectedShaderLoaderKind == ShaderLoaderKind.Iris
+        ? CanInstallIris
+        : CanInstallOptiFine;
 
     public bool HasDuplicateShaderVersionName
     {
         get
         {
-            var name = VersionNaming.Normalize(ShaderVersionName);
+            var name = VersionNaming.Normalize(VersionName);
             return name.Length > 0 &&
                    Versions.Any(version =>
                        string.Equals(version.Id, name, StringComparison.OrdinalIgnoreCase));
         }
     }
 
-    partial void OnShaderVersionNameChanged(string value)
-    {
-        if (_updatingShaderVersionName) return;
+    public ICommand PrimaryDownloadCommand =>
+        IsVersionDetailShaderTabSelected ? InstallShaderCommand : DownloadSelectedCommand;
 
-        _shaderVersionNameEdited = true;
-        OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
-        OnPropertyChanged(nameof(CanInstallIris));
-        OnPropertyChanged(nameof(CanInstallOptiFine));
+    public string PrimaryDownloadText =>
+        IsVersionDetailShaderTabSelected ? ShaderPrimaryActionText : "下载选中版本";
+
+    public bool CanPrimaryDownload =>
+        IsVersionDetailShaderTabSelected ? CanInstallShader : CanDownloadSelected;
+
+    public bool HasDuplicatePrimaryVersionName =>
+        IsVersionDetailShaderTabSelected ? HasDuplicateShaderVersionName : HasDuplicateVersionName;
+
+    private void NotifyPrimaryDownloadChanged()
+    {
+        OnPropertyChanged(nameof(PrimaryDownloadCommand));
+        OnPropertyChanged(nameof(PrimaryDownloadText));
+        OnPropertyChanged(nameof(CanPrimaryDownload));
+        OnPropertyChanged(nameof(HasDuplicatePrimaryVersionName));
     }
 
+    /// <summary>底部按钮在光影页时按当前光影类型分派。</summary>
     [RelayCommand]
-    private void ResetShaderVersionName()
+    private async Task InstallShaderAsync()
     {
-        _shaderVersionNameEdited = false;
-        RefreshShaderVersionName();
-    }
-
-    private void SetShaderVersionName(string value)
-    {
-        _updatingShaderVersionName = true;
-        try
+        if (SelectedShaderLoaderKind == ShaderLoaderKind.Iris)
         {
-            ShaderVersionName = value;
-        }
-        finally
-        {
-            _updatingShaderVersionName = false;
+            await InstallIrisAsync();
+            return;
         }
 
-        OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
-        OnPropertyChanged(nameof(CanInstallIris));
-        OnPropertyChanged(nameof(CanInstallOptiFine));
+        if (IsOptiFineForgePair)
+        {
+            await InstallForgeWithOptiFineAsync();
+            return;
+        }
+
+        await InstallOptiFineAsync();
     }
 
-    /// <summary>按当前选择生成默认版本名；用户手动改过名称后不再覆盖。</summary>
-    private void RefreshShaderVersionName()
+    /// <summary>光影页的默认版本名。</summary>
+    private string BuildShaderDefaultName()
     {
-        if (_shaderVersionNameEdited) return;
-
         var minecraftVersion = SelectedRemoteVersion?.Id ?? string.Empty;
-        var name = minecraftVersion;
 
         if (SelectedShaderLoaderKind == ShaderLoaderKind.Iris)
         {
             var loaderName = SelectedIrisLoader?.Name;
-            name = _irisPlan is { } plan
+            return _irisPlan is { } plan
                 ? $"{minecraftVersion}-Iris {plan.DisplayVersion}" +
                   (string.IsNullOrWhiteSpace(loaderName) ? string.Empty : " " + loaderName)
                 : $"{minecraftVersion}-Iris";
         }
-        else if (SelectedOptiFineVersion is { } optiFine)
+
+        if (SelectedOptiFineVersion is not { } optiFine) return minecraftVersion;
+
+        if (IsOptiFineForgePair && !string.IsNullOrWhiteSpace(_selectedLoaderVersion))
         {
-            name = optiFine.Version.InstanceName;
+            var forgePart = VersionNaming.BuildDefault(
+                minecraftVersion, "forge", _selectedLoaderVersion);
+
+            var edition = optiFine.Version.InstanceName;
+            if (edition.StartsWith(minecraftVersion + "-", StringComparison.OrdinalIgnoreCase))
+                edition = edition[(minecraftVersion.Length + 1)..];
+
+            return $"{forgePart}-{edition}";
         }
 
-        SetShaderVersionName(name);
+        return optiFine.Version.InstanceName;
     }
 
     // ------------------------------------------------------------ Iris 状态
@@ -170,6 +192,18 @@ public partial class MainViewModel
         IrisLoaderOptions.Any(option =>
             string.Equals(option.Key, "neoforge", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>加载器页已选 Fabric / NeoForge 时，光影页的基础加载器跟随它。</summary>
+    public bool IsIrisBaseLoaderLocked => _selectedLoaderKey is "fabric" or "neoforge";
+
+    public bool IsIrisBaseLoaderEditable => !IsIrisBaseLoaderLocked;
+
+    public string? IrisCompatibilityWarning =>
+        string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase)
+            ? "与 Forge 不兼容；请改用 Fabric 或 NeoForge"
+            : null;
+
+    public bool HasIrisCompatibilityWarning => IrisCompatibilityWarning is not null;
+
     public string IrisSelectionSummary => _irisPlan is { } plan
         ? $"Iris {plan.DisplayVersion}" +
           (SelectedIrisLoader is { } loader ? " · " + loader.Name : string.Empty)
@@ -180,12 +214,17 @@ public partial class MainViewModel
         SelectedIrisLoader is not null &&
         SelectedIrisVersion is not null &&
         _irisPlan is not null &&
-        VersionNaming.Normalize(ShaderVersionName).Length > 0;
+        !string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase) &&
+        (!IsIrisBaseLoaderLocked ||
+         string.Equals(SelectedIrisLoader.Key, _selectedLoaderKey, StringComparison.OrdinalIgnoreCase)) &&
+        VersionNaming.Normalize(VersionName).Length > 0;
 
     partial void OnSelectedIrisLoaderChanged(IrisLoaderOption? value)
     {
         OnPropertyChanged(nameof(IsIrisFabricSelected));
         OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderEditable));
         NotifyIrisStateChanged();
 
         if (_updatingIrisSelection) return;
@@ -207,6 +246,8 @@ public partial class MainViewModel
     [RelayCommand]
     private void SelectIrisLoader(string? key)
     {
+        if (IsIrisBaseLoaderLocked) return;
+
         var option = IrisLoaderOptions.FirstOrDefault(candidate =>
             string.Equals(candidate.Key, key, StringComparison.OrdinalIgnoreCase));
 
@@ -216,7 +257,10 @@ public partial class MainViewModel
     private void NotifyIrisStateChanged()
     {
         OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(CanInstallShader));
         OnPropertyChanged(nameof(IrisSelectionSummary));
+        OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        NotifyPrimaryDownloadChanged();
     }
 
     private void ResetIrisState()
@@ -244,6 +288,8 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(IsIrisFabricSelected));
         OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
         OnPropertyChanged(nameof(IsIrisNeoForgeAvailable));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderEditable));
         NotifyIrisStateChanged();
     }
 
@@ -265,6 +311,20 @@ public partial class MainViewModel
         {
             // 已由加载任务释放。
         }
+    }
+
+    /// <summary>加载器页选中 Fabric / NeoForge 时，把光影页的基础加载器同步过去。</summary>
+    private void SyncIrisLoaderWithMainSelection()
+    {
+        if (!IsIrisBaseLoaderLocked) return;
+
+        var option = IrisLoaderOptions.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, _selectedLoaderKey, StringComparison.OrdinalIgnoreCase));
+
+        if (option is null) return;
+
+        if (!string.Equals(SelectedIrisLoader?.Key, option.Key, StringComparison.OrdinalIgnoreCase))
+            SelectedIrisLoader = option;
     }
 
     /// <summary>切到 Iris 或更换基础加载器时，拉取可选的 Iris 版本与默认版本的安装计划。</summary>
@@ -416,7 +476,8 @@ public partial class MainViewModel
             : "需要 " + string.Join("、", plan.Dependencies.Select(dependency => dependency.DisplayName));
 
         NotifyIrisStateChanged();
-        RefreshShaderVersionName();
+        RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
     }
 
     private void CompleteIrisLoad(CancellationTokenSource? cts)
@@ -474,6 +535,8 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(IsIrisFabricSelected));
         OnPropertyChanged(nameof(IsIrisNeoForgeSelected));
         OnPropertyChanged(nameof(IsIrisNeoForgeAvailable));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderEditable));
     }
 
     // ------------------------------------------------------------ 安装 Iris
@@ -491,7 +554,7 @@ public partial class MainViewModel
         }
 
         var loader = loaderOption.Key;
-        var instanceName = VersionNaming.Normalize(ShaderVersionName);
+        var instanceName = VersionNaming.Normalize(VersionName);
         if (instanceName.Length == 0)
         {
             ShowNotice("无法安装", "请先填写版本名。");
@@ -584,7 +647,6 @@ public partial class MainViewModel
             task.SpeedMeter.Reset();
             NotifyDownloadStats();
 
-            // 光影页不提供加载器版本：优先沿用「加载器」页已选的版本，否则取最新稳定版。
             task.StatusText = $"正在获取 {loaderOption.Name} 版本...";
             Status = task.StatusText;
             NotifyDownloadStats();
@@ -723,6 +785,7 @@ public partial class MainViewModel
 
             UpdateRemoteInstalledStatus();
             OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
+            NotifyPrimaryDownloadChanged();
             task.Percent = 100;
             FinishTask(task, DownloadTaskState.Completed, $"Iris {plan.DisplayVersion} 安装完成");
             Status = $"Iris {plan.DisplayVersion} 安装完成";

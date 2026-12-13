@@ -30,6 +30,10 @@ namespace NextCraftLauncher.ViewModels;
 
 public partial class MainViewModel : ObservableObject, IDisposable
 {
+    /// <summary>各加载器分组最近一次拿到的完整版本列表，OptiFine 变化后据此重新过滤 Forge。</summary>
+    private readonly Dictionary<string, LoaderVersionResult> _loaderResults =
+        new(StringComparer.OrdinalIgnoreCase);
+
     [RelayCommand]
     private async Task LoadRemoteVersionsAsync()
     {
@@ -221,16 +225,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public bool IsVersionDetailLoaderTabSelected => !IsVersionDetailShaderTabSelected;
 
     partial void OnIsVersionDetailShaderTabSelectedChanged(bool value)
-        => OnPropertyChanged(nameof(IsVersionDetailLoaderTabSelected));
+    {
+        OnPropertyChanged(nameof(IsVersionDetailLoaderTabSelected));
+        NotifyPrimaryDownloadChanged();
+    }
 
     [RelayCommand]
-    private void ShowVersionDetailLoaderTab() => IsVersionDetailShaderTabSelected = false;
+    private void ShowVersionDetailLoaderTab()
+    {
+        IsVersionDetailShaderTabSelected = false;
+        RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
+    }
 
     [RelayCommand]
     private void ShowVersionDetailShaderTab()
     {
         IsVersionDetailShaderTabSelected = true;
-        RefreshShaderVersionName();
+        RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
 
         if (SelectedShaderLoaderKind == ShaderLoaderKind.OptiFine)
             _ = LoadOptiFineVersionsAsync();
@@ -243,12 +256,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SelectedRemoteVersion = item;
         IsRemoteVersionDetailOpen = true;
         IsVersionDetailShaderTabSelected = false;
-        _optiFineLoadedVersion = null;
-        OptiFineVersions.Clear();
-        SelectedOptiFineVersion = null;
+        ClearOptiFineState();
         ResetIrisState();
-        _shaderVersionNameEdited = false;
-        RefreshShaderVersionName();
         _activeLoaderVersionId = item.Id;
 
         _selectedLoaderKey = null;
@@ -319,6 +328,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void ResetLoaderGroups()
     {
+        _loaderResults.Clear();
         ClearLoaderSelection();
 
         _fabricApiCts?.Cancel();
@@ -652,23 +662,48 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanDownloadSelected));
         OnPropertyChanged(nameof(DownloadIconName));
         OnPropertyChanged(nameof(HasDuplicateVersionName));
+        OnPropertyChanged(nameof(IsOptiFineForgePair));
+        OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
+
+        RefreshCrossLoaderFilter();
+        NotifyPrimaryDownloadChanged();
     }
 
     private void RefreshDefaultVersionName()
     {
         if (_versionNameEdited) return;
 
-        SetVersionName(VersionNaming.BuildDefault(
-            SelectedRemoteVersion?.Id ?? string.Empty,
-            _selectedLoaderKey,
-            _selectedLoaderVersion));
+        SetVersionName(IsVersionDetailShaderTabSelected
+            ? BuildShaderDefaultName()
+            : VersionNaming.BuildDefault(
+                SelectedRemoteVersion?.Id ?? string.Empty,
+                _selectedLoaderKey,
+                _selectedLoaderVersion));
     }
 
     private void SetVersionName(string value)
     {
         _updatingVersionName = true;
-        VersionName = value;
-        _updatingVersionName = false;
+        try
+        {
+            VersionName = value;
+        }
+        finally
+        {
+            _updatingVersionName = false;
+        }
+
+        NotifyVersionNameStateChanged();
+    }
+
+    private void NotifyVersionNameStateChanged()
+    {
+        OnPropertyChanged(nameof(CanDownloadSelected));
+        OnPropertyChanged(nameof(HasDuplicateVersionName));
+        OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
+        OnPropertyChanged(nameof(HasDuplicatePrimaryVersionName));
+        NotifyPrimaryDownloadChanged();
     }
 
     [RelayCommand]
@@ -676,6 +711,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _versionNameEdited = false;
         RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
     }
 
     private static string GetLoaderDisplayName(string loader) => loader.ToLowerInvariant() switch
@@ -997,7 +1033,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task InstallSelectedLoaderAsync()
+    private Task InstallSelectedLoaderAsync() => InstallSelectedLoaderCoreAsync(null, null);
+
+    /// <summary>
+    /// 安装选中的加载器；<paramref name="extraMods"/> 用于把 OptiFine 等附加模组一并放入 mods。
+    /// </summary>
+    private async Task InstallSelectedLoaderCoreAsync(
+        IReadOnlyList<LoaderExtraMod>? extraMods,
+        string? displayOverride)
     {
         if (SelectedRemoteVersion is null ||
             _selectedLoaderKey is null ||
@@ -1010,7 +1053,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var item = SelectedRemoteVersion;
         var loader = _selectedLoaderKey;
         var loaderVersion = _selectedLoaderVersion;
-        var displayName = GetLoaderDisplayName(loader);
+        var displayText = displayOverride ?? $"{GetLoaderDisplayName(loader)} {loaderVersion}";
 
         if (!TryResolveVersionName(out var desiredName))
             return;
@@ -1023,8 +1066,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         CurrentPage = AppPage.Download;
         EnterTaskSection(leaveVersionDetail: true);
-        Status = $"正在安装 {displayName} {loaderVersion}...";
-        LauncherLog.Info($"开始安装 {displayName} {loaderVersion} → {desiredName}");
+        Status = $"正在安装 {displayText}...";
+        LauncherLog.Info($"开始安装 {displayText} → {desiredName}");
 
         // 原版文件直接下载到最终版本目录（versions/{desiredName}），
         // 加载器安装只把配置合并进同一份 JSON，不会多出一个普通版本。
@@ -1134,7 +1177,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (java is null)
                 {
                     throw new InvalidOperationException(
-                        $"未找到可运行 {displayName} 安装器的 Java（需要 Java {requiredJava}+）。");
+                        $"未找到可运行 {displayText} 安装器的 Java（需要 Java {requiredJava}+）。");
                 }
 
                 javaPath = java.Path;
@@ -1227,6 +1270,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                         VersionName = desiredName,
                         Progress = installProgress,
                         Log = installLog,
+                        ExtraMods = extraMods ?? Array.Empty<LoaderExtraMod>(),
                     },
                     task.Token),
                 task.Token);
@@ -1241,22 +1285,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 string.Equals(version.Id, result.VersionId, StringComparison.OrdinalIgnoreCase));
             if (local is not null) SelectedVersion = local;
 
-            Status = $"{displayName} {loaderVersion} 安装完成";
-            LauncherLog.Info($"{displayName} {loaderVersion} 安装完成 → {result.VersionId}");
+            Status = $"{displayText} 安装完成";
+            LauncherLog.Info($"{displayText} 安装完成 → {result.VersionId}");
             task.Percent = 100;
-            FinishTask(task, DownloadTaskState.Completed, $"{displayName} {loaderVersion} 安装完成");
+            FinishTask(task, DownloadTaskState.Completed, $"{displayText} 安装完成");
         }
         catch (OperationCanceledException)
         {
             Status = "加载器安装已取消";
-            LauncherLog.Warn($"{displayName} {loaderVersion} 安装已取消");
+            LauncherLog.Warn($"{displayText} 安装已取消");
             FinishTask(task, DownloadTaskState.Canceled, "安装已取消");
         }
         catch (Exception exception)
         {
-            Status = $"{displayName} {loaderVersion} 安装失败";
-            LauncherLog.Error($"{displayName} {loaderVersion} 安装失败", exception);
-            ShowDownloadError($"安装 {displayName} {loaderVersion}", exception);
+            Status = $"{displayText} 安装失败";
+            LauncherLog.Error($"{displayText} 安装失败", exception);
+            ShowDownloadError($"安装 {displayText}", exception);
             FinishTask(task, DownloadTaskState.Failed, "安装失败");
         }
         finally

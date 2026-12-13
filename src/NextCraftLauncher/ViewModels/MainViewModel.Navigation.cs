@@ -194,8 +194,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_updatingVersionName) return;
 
         _versionNameEdited = true;
-        OnPropertyChanged(nameof(CanDownloadSelected));
-        OnPropertyChanged(nameof(HasDuplicateVersionName));
+        NotifyVersionNameStateChanged();
     }
 
 

@@ -33,6 +33,9 @@ public sealed class OptiFineVersionItemViewModel
 public partial class MainViewModel
 {
     private string? _optiFineLoadedVersion;
+    private List<OptiFineVersionItemViewModel> _allOptiFineVersions = new();
+    private bool _updatingOptiFineSelection;
+    private bool _refreshingCrossLoaderFilter;
 
     public ObservableCollection<OptiFineVersionItemViewModel> OptiFineVersions { get; } = new();
 
@@ -40,10 +43,18 @@ public partial class MainViewModel
     [ObservableProperty] private bool _isOptiFineLoading;
     [ObservableProperty] private string _optiFineStatus = "正在获取 OptiFine 版本…";
 
+    /// <summary>选中的 OptiFine 与加载器页的 Forge 版本是否构成可安装组合。</summary>
+    public bool IsOptiFineForgePair =>
+        SelectedShaderLoaderKind == ShaderLoaderKind.OptiFine &&
+        SelectedOptiFineVersion is { } selected &&
+        string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(_selectedLoaderVersion) &&
+        OptiFineCatalog.IsCompatibleWithForge(selected.Version, _selectedLoaderVersion);
+
     public bool CanInstallOptiFine =>
         SelectedOptiFineVersion is not null &&
         !IsOptiFineLoading &&
-        VersionNaming.Normalize(ShaderVersionName).Length > 0;
+        VersionNaming.Normalize(VersionName).Length > 0;
 
     public string OptiFineSelectionSummary => SelectedOptiFineVersion?.DisplayName ?? string.Empty;
 
@@ -51,11 +62,45 @@ public partial class MainViewModel
     {
         OnPropertyChanged(nameof(CanInstallOptiFine));
         OnPropertyChanged(nameof(OptiFineSelectionSummary));
-        RefreshShaderVersionName();
+        OnPropertyChanged(nameof(IsOptiFineForgePair));
+        OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        OnPropertyChanged(nameof(CanInstallShader));
+
+        if (_updatingOptiFineSelection) return;
+
+        RefreshCrossLoaderFilter();
+        RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
     }
 
     partial void OnIsOptiFineLoadingChanged(bool value)
-        => OnPropertyChanged(nameof(CanInstallOptiFine));
+    {
+        OnPropertyChanged(nameof(CanInstallOptiFine));
+        OnPropertyChanged(nameof(CanInstallShader));
+        NotifyPrimaryDownloadChanged();
+    }
+
+    private void SetSelectedOptiFineVersion(OptiFineVersionItemViewModel? value)
+    {
+        _updatingOptiFineSelection = true;
+        try
+        {
+            SelectedOptiFineVersion = value;
+        }
+        finally
+        {
+            _updatingOptiFineSelection = false;
+        }
+    }
+
+    private void ClearOptiFineState()
+    {
+        _optiFineLoadedVersion = null;
+        _allOptiFineVersions = new List<OptiFineVersionItemViewModel>();
+        OptiFineVersions.Clear();
+        SetSelectedOptiFineVersion(null);
+        OptiFineStatus = "正在获取 OptiFine 版本…";
+    }
 
     /// <summary>切到「光影」分页时按当前游戏版本加载 OptiFine 版本列表。</summary>
     private async Task LoadOptiFineVersionsAsync()
@@ -82,13 +127,8 @@ public partial class MainViewModel
                 .Select(version => new OptiFineVersionItemViewModel(version))
                 .ToList();
 
-            OptiFineVersions.Clear();
-            foreach (var item in items) OptiFineVersions.Add(item);
-
-            SelectedOptiFineVersion = OptiFineVersions.FirstOrDefault();
-            OptiFineStatus = OptiFineVersions.Count == 0
-                ? $"OptiFine 没有 {minecraftVersion} 的可用版本"
-                : $"共 {OptiFineVersions.Count} 个版本";
+            _allOptiFineVersions = items;
+            RefreshCrossLoaderFilter();
         }
         catch (OperationCanceledException)
         {
@@ -105,6 +145,110 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>根据加载器页的选择重建 OptiFine 列表：Forge 只保留兼容版本，Fabric / NeoForge 直接不可用。</summary>
+    private void RebuildOptiFineList()
+    {
+        if (_allOptiFineVersions.Count == 0)
+        {
+            OptiFineVersions.Clear();
+            SetSelectedOptiFineVersion(null);
+            OptiFineStatus = IsOptiFineLoading || _optiFineLoadedVersion is null
+                ? "正在获取 OptiFine 版本…"
+                : SelectedRemoteVersion is { } remote
+                    ? $"OptiFine 没有 {remote.Id} 的可用版本"
+                    : "OptiFine 没有可用版本";
+            return;
+        }
+
+        List<OptiFineVersionItemViewModel> filtered;
+        string status;
+
+        if (string.Equals(_selectedLoaderKey, "neoforge", StringComparison.OrdinalIgnoreCase))
+        {
+            filtered = new List<OptiFineVersionItemViewModel>();
+            status = "与 NeoForge 不兼容";
+        }
+        else if (string.Equals(_selectedLoaderKey, "fabric", StringComparison.OrdinalIgnoreCase))
+        {
+            filtered = new List<OptiFineVersionItemViewModel>();
+            status = "与 Fabric 不兼容（需要 OptiFabric）";
+        }
+        else if (string.Equals(_selectedLoaderKey, "forge", StringComparison.OrdinalIgnoreCase) &&
+                 !string.IsNullOrWhiteSpace(_selectedLoaderVersion))
+        {
+            filtered = _allOptiFineVersions
+                .Where(item => OptiFineCatalog.IsCompatibleWithForge(item.Version, _selectedLoaderVersion))
+                .ToList();
+
+            status = filtered.Count == 0
+                ? $"没有与 Forge {_selectedLoaderVersion} 兼容的版本"
+                : $"{filtered.Count} 个兼容 Forge {_selectedLoaderVersion} 的版本";
+        }
+        else
+        {
+            filtered = _allOptiFineVersions;
+            status = $"共 {_allOptiFineVersions.Count} 个版本";
+        }
+
+        var previous = SelectedOptiFineVersion;
+        OptiFineVersions.Clear();
+        foreach (var item in filtered) OptiFineVersions.Add(item);
+
+        var target = previous is not null &&
+                     filtered.Any(item => item.Version == previous.Version)
+            ? filtered.First(item => item.Version == previous.Version)
+            : filtered.FirstOrDefault();
+
+        SetSelectedOptiFineVersion(target);
+        OptiFineStatus = status;
+    }
+
+    /// <summary>两个页面共用同一套兼容性：Forge 版本与 OptiFine 版本互相过滤。</summary>
+    private void RefreshCrossLoaderFilter()
+    {
+        if (_refreshingCrossLoaderFilter) return;
+
+        _refreshingCrossLoaderFilter = true;
+        try
+        {
+            RebuildOptiFineList();
+            ReapplyForgeFilter();
+            SyncIrisLoaderWithMainSelection();
+        }
+        finally
+        {
+            _refreshingCrossLoaderFilter = false;
+        }
+
+        OnPropertyChanged(nameof(IsOptiFineForgePair));
+        OnPropertyChanged(nameof(ShaderPrimaryActionText));
+        OnPropertyChanged(nameof(CanInstallShader));
+        OnPropertyChanged(nameof(CanInstallIris));
+        OnPropertyChanged(nameof(IrisCompatibilityWarning));
+        OnPropertyChanged(nameof(HasIrisCompatibilityWarning));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderLocked));
+        OnPropertyChanged(nameof(IsIrisBaseLoaderEditable));
+
+        RefreshDefaultVersionName();
+        NotifyPrimaryDownloadChanged();
+    }
+
+    [RelayCommand]
+    private async Task InstallForgeWithOptiFineAsync()
+    {
+        if (SelectedOptiFineVersion is not { } selected || !IsOptiFineForgePair) return;
+
+        var extraMods = new[]
+        {
+            new LoaderExtraMod(
+                $"OptiFine {selected.DisplayName}",
+                selected.Version.FileName,
+                new[] { OptiFineCatalog.BuildDownloadUrl(selected.Version) }),
+        };
+
+        await InstallSelectedLoaderCoreAsync(extraMods, $"Forge + OptiFine {selected.DisplayName}");
+    }
+
     [RelayCommand]
     private async Task InstallOptiFineAsync()
     {
@@ -116,7 +260,7 @@ public partial class MainViewModel
         }
 
         var version = selected.Version;
-        var instanceName = VersionNaming.Normalize(ShaderVersionName);
+        var instanceName = VersionNaming.Normalize(VersionName);
         if (instanceName.Length == 0)
         {
             ShowNotice("无法安装", "请先填写版本名。");
@@ -324,6 +468,7 @@ public partial class MainViewModel
 
             UpdateRemoteInstalledStatus();
             OnPropertyChanged(nameof(HasDuplicateShaderVersionName));
+            NotifyPrimaryDownloadChanged();
             task.Percent = 100;
             FinishTask(task, DownloadTaskState.Completed, $"OptiFine {selected.DisplayName} 安装完成");
             Status = $"OptiFine {selected.DisplayName} 安装完成";

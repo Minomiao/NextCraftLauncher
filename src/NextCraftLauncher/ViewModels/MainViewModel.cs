@@ -308,12 +308,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private void ApplyLoaderGroupResult(LoaderVersionGroupViewModel group, LoaderVersionResult result)
     {
-        var changed = !SameLoaders(result.Versions, group.Versions);
+        _loaderResults[group.Key] = result;
+
+        var versions = FilterLoaderVersions(group.Key, result.Versions);
+        var filteredByOptiFine = versions.Count != result.Versions.Count;
+        var changed = !SameLoaders(versions, group.Versions);
 
         if (changed)
         {
             group.Versions.Clear();
-            foreach (var version in result.Versions)
+            foreach (var version in versions)
             {
                 group.Versions.Add(new LoaderVersionItemViewModel(
                     version.Version,
@@ -345,10 +349,43 @@ public partial class MainViewModel : ObservableObject, IDisposable
         group.StatusText = result.Error is not null
             ? "获取失败"
             : group.Versions.Count > 0
-                ? $"{group.Versions.Count} 个版本"
-                : "无可用版本";
+                ? filteredByOptiFine
+                    ? $"{group.Versions.Count} 个兼容 OptiFine 的版本"
+                    : $"{group.Versions.Count} 个版本"
+                : filteredByOptiFine
+                    ? "没有与 OptiFine 兼容的版本"
+                    : "无可用版本";
 
         UpdateLoaderGroupRows(group, changed);
+    }
+
+    /// <summary>Forge 分组只显示与当前选中 OptiFine 兼容的版本。</summary>
+    private IReadOnlyList<LoaderVersion> FilterLoaderVersions(
+        string loaderKey,
+        IReadOnlyList<LoaderVersion> versions)
+    {
+        if (!string.Equals(loaderKey, "forge", StringComparison.OrdinalIgnoreCase) ||
+            SelectedShaderLoaderKind != ShaderLoaderKind.OptiFine ||
+            SelectedOptiFineVersion is not { } optifine)
+        {
+            return versions;
+        }
+
+        return versions
+            .Where(version => OptiFineCatalog.IsCompatibleWithForge(optifine.Version, version.Version))
+            .ToList();
+    }
+
+    /// <summary>OptiFine 选择变化后，按新的兼容性重新过滤 Forge 分组。</summary>
+    private void ReapplyForgeFilter()
+    {
+        if (!_loaderResults.TryGetValue("forge", out var result)) return;
+
+        var group = LoaderGroups.FirstOrDefault(candidate =>
+            string.Equals(candidate.Key, "forge", StringComparison.OrdinalIgnoreCase));
+        if (group is null) return;
+
+        ApplyLoaderGroupResult(group, result);
     }
 
     private static bool SameLoaders(

@@ -154,4 +154,37 @@ public static class OptiFineCatalog
         return $"https://bmclapi2.bangbang93.com/optifine/{Uri.EscapeDataString(mc)}/" +
                $"{Uri.EscapeDataString(version.Type)}/{Uri.EscapeDataString(version.Patch)}";
     }
+
+    /// <summary>
+    /// 判断某个 OptiFine 版本能否与指定 Forge 版本一起使用。
+    /// 规则与 PCL 一致：<c>Forge N/A</c> 不兼容；没有 forge 字段视为不限；
+    /// 带点号的版本号要求完整相等，纯数字则只比较 Forge 版本的最后一段。
+    /// </summary>
+    public static bool IsCompatibleWithForge(OptiFineVersion version, string? forgeVersion)
+    {
+        var raw = version.ForgeVersion?.Trim();
+        if (string.IsNullOrWhiteSpace(raw)) return true;
+
+        if (raw.Contains("N/A", StringComparison.OrdinalIgnoreCase) ||
+            raw.Contains("NeoForge", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var required = raw
+            .Replace("Forge", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Trim()
+            .TrimStart('#');
+
+        if (required.Length == 0) return true;
+        if (string.IsNullOrWhiteSpace(forgeVersion)) return false;
+
+        var actual = forgeVersion.Trim();
+        if (required.Contains('.'))
+            return string.Equals(actual, required, StringComparison.OrdinalIgnoreCase);
+
+        var segments = actual.Split('.');
+        return segments.Length > 0 &&
+               string.Equals(segments[segments.Length - 1], required, StringComparison.OrdinalIgnoreCase);
+    }
 }

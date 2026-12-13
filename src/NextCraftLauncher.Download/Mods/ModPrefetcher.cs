@@ -27,7 +27,8 @@ public static class ModPrefetcher
         string query,
         string? gameVersion,
         string? loader,
-        CancellationToken lifetime)
+        CancellationToken lifetime,
+        bool pauseDuringDownloads = false)
     {
         CancellationToken token;
         lock (Gate)
@@ -40,7 +41,7 @@ public static class ModPrefetcher
             token = cts.Token;
         }
 
-        var thread = new Thread(() => Run(type, platform, query, gameVersion, loader, token))
+        var thread = new Thread(() => Run(type, platform, query, gameVersion, loader, pauseDuringDownloads, token))
         {
             IsBackground = true,
             Priority = ThreadPriority.BelowNormal,
@@ -56,11 +57,13 @@ public static class ModPrefetcher
         string query,
         string? gameVersion,
         string? loader,
+        bool pauseDuringDownloads,
         CancellationToken cancellationToken)
     {
         try
         {
-            RunAsync(type, platform, query, gameVersion, loader, cancellationToken).GetAwaiter().GetResult();
+            RunAsync(type, platform, query, gameVersion, loader, pauseDuringDownloads, cancellationToken)
+                .GetAwaiter().GetResult();
         }
         catch (OperationCanceledException)
         {
@@ -77,6 +80,7 @@ public static class ModPrefetcher
         string query,
         string? gameVersion,
         string? loader,
+        bool pauseDuringDownloads,
         CancellationToken cancellationToken)
     {
         ModCacheBudget.EnsureMeasured();
@@ -86,6 +90,9 @@ public static class ModPrefetcher
 
         for (var page = 1; !cancellationToken.IsCancellationRequested; page++)
         {
+            if (pauseDuringDownloads)
+                await BackgroundPrefetchGate.WaitForIdleAsync(cancellationToken);
+
             if (!ModCacheBudget.HasRoom())
             {
                 LauncherLog.Info("Mod 缓存已达上限，停止预取");
@@ -120,6 +127,10 @@ public static class ModPrefetcher
             foreach (var project in result.Projects.OrderByDescending(project => project.Downloads))
             {
                 if (cancellationToken.IsCancellationRequested) return;
+
+                if (pauseDuringDownloads)
+                    await BackgroundPrefetchGate.WaitForIdleAsync(cancellationToken);
+
                 if (!ModCacheBudget.HasRoom()) return;
 
                 if (ModVersionCache.IsFresh(project))

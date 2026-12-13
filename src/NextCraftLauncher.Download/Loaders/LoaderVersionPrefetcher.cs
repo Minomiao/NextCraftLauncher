@@ -65,6 +65,9 @@ public sealed class LoaderVersionPrefetcher
 
     private async Task RunPassAsync(CancellationToken cancellationToken)
     {
+        // 前台正在下载时整轮让路，连索引与清单都不去抢带宽。
+        await WaitWhileBusyAsync(cancellationToken);
+
         LoaderVersionStore.PruneExpired();
         ShaderVersionStore.PruneExpired();
         PrismLoaderIndex.CleanupLegacyCaches();
@@ -84,6 +87,8 @@ public sealed class LoaderVersionPrefetcher
         {
             try
             {
+                await WaitWhileBusyAsync(cancellationToken);
+
                 manifest = await MinecraftVersionCatalog.LoadAsync(
                     mirror: manifestMirror,
                     cancellationToken: cancellationToken);
@@ -133,6 +138,8 @@ public sealed class LoaderVersionPrefetcher
         {
             try
             {
+                await WaitWhileBusyAsync(cancellationToken);
+
                 await OptiFineCatalog.RefreshAsync(cancellationToken);
             }
             catch (OperationCanceledException)
@@ -201,6 +208,8 @@ public sealed class LoaderVersionPrefetcher
         {
             try
             {
+                await WaitWhileBusyAsync(cancellationToken);
+
                 await PrismLoaderIndex.PreloadAsync(component, cancellationToken);
             }
             catch (OperationCanceledException)
@@ -217,6 +226,9 @@ public sealed class LoaderVersionPrefetcher
 
     private async Task WaitWhileBusyAsync(CancellationToken cancellationToken)
     {
+        // 下载任务运行期间挂起，任务全部结束后自动继续。
+        await BackgroundPrefetchGate.WaitForIdleAsync(cancellationToken);
+
         while (_isBusy?.Invoke() == true)
             await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
     }

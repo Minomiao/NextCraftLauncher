@@ -269,7 +269,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             UpdateModFiltersFromSelection();
-            await FetchModPageAsync(1, newSearch: true, ignoreCache: false);
+            await FetchModPageAsync(1, newSearch: true, ignoreCache: false, backgroundPrefetch: true);
         }
         catch (OperationCanceledException)
         {

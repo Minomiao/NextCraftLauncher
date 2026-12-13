@@ -90,6 +90,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         // 后台预取会从另一个线程询问「是否忙」，不能直接读 ObservableCollection。
         Volatile.Write(ref _activeTaskCount, DownloadTasks.Count(task => task.IsRunning));
+        BackgroundPrefetchGate.SetDownloadActive(Volatile.Read(ref _activeTaskCount) > 0);
         OnPropertyChanged(nameof(HasActiveDownloads));
         NotifyDownloadStats();
     }

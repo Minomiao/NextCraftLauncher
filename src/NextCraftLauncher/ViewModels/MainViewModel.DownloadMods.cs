@@ -293,11 +293,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// 取搜索结果的一页。<paramref name="newSearch"/> 为 true 时按当前筛选重新搜索，
     /// 否则翻页；<paramref name="ignoreCache"/> 为 true 时跳过本地缓存。
     /// </summary>
-    private async Task FetchModPageAsync(int page, bool newSearch, bool ignoreCache = false)
+    private async Task FetchModPageAsync(
+        int page,
+        bool newSearch,
+        bool ignoreCache = false,
+        bool backgroundPrefetch = false)
     {
         _modSearchCts?.Cancel();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _modSearchCts = cts;
+
+        // 启动阶段的预取要等前台下载结束，避免和下载抢带宽。
+        if (backgroundPrefetch)
+            await BackgroundPrefetchGate.WaitForIdleAsync(cts.Token);
+
+        if (cts.IsCancellationRequested) return;
 
         if (newSearch)
         {
@@ -357,7 +367,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (newSearch)
             {
                 ModPrefetcher.Start(
-                    request.Type, request.Platform, request.Query, request.GameVersion, request.Loader, _lifetime.Token);
+                    request.Type, request.Platform, request.Query, request.GameVersion, request.Loader, _lifetime.Token,
+                    pauseDuringDownloads: backgroundPrefetch);
             }
 
             LauncherLog.Info(

@@ -22,7 +22,7 @@ namespace NextCraftLauncher.Icons;
 public static class IconCache
 {
     /// <summary>图标素材或排版有改动时加一，旧缓存会整体重建。</summary>
-    private const int CacheVersion = 3;
+    private const int CacheVersion = 4;
 
     /// <summary>预渲染使用的角度，与 <see cref="BlockIcon"/> 的默认值一致。</summary>
     public const double Yaw = 45;
@@ -37,7 +37,7 @@ public static class IconCache
         "lamp_on", "lamp_off", "command_block", "anvil", "loom", "blast_furnace",
     };
 
-    private static readonly string[] Sprites = { "fabric", "neoforge", "honeycomb" };
+    private static readonly string[] Sprites = { "fabric", "neoforge", "honeycomb", "mod" };
 
     private static readonly Dictionary<string, Bitmap?> Bitmaps = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();

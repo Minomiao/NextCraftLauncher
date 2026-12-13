@@ -22,9 +22,8 @@ public static class VersionIcon
         "neoforge" => "neoforge",
         "fabric" or "fabric-api" => "fabric",
         "quilt" => "loom",
-        "iris-fabric" => "fabric",
-        "iris-neoforge" => "neoforge",
-        "optifine" => "grass",
+        "iris-fabric" or "iris-neoforge" => "mod",
+        "optifine" => "path",
         _ => null,
     };
 

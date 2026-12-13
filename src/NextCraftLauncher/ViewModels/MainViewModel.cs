@@ -76,6 +76,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _jumpToTasksAfterResourcePackDownload = _settings.JumpToTasksAfterResourcePackDownload;
         _selectedResourcePackDefaultFilterIndex =
             _settings.ResourcePackDetailStartsWithRecommend ? 1 : 0;
+        _openFolderAfterShaderDownload = _settings.OpenFolderAfterShaderDownload;
+        _jumpToTasksAfterShaderDownload = _settings.JumpToTasksAfterShaderDownload;
+        _selectedShaderDefaultFilterIndex = _settings.ShaderDetailStartsWithRecommend ? 1 : 0;
         _selectedGameMirrorIndex = (int)_settings.GameMirror;
         _selectedForgeMirrorIndex = LoaderMirrorIndexFrom(_settings.ForgeMirror);
         _selectedFabricMirrorIndex = LoaderMirrorIndexFrom(_settings.FabricMirror);
@@ -611,6 +614,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>进入材质包详情页时默认选中的版本筛选（0 = 全部，1 = 推荐）。</summary>
     [ObservableProperty] private int _selectedResourcePackDefaultFilterIndex;
+
+    /// <summary>光影下载完成后自动打开所在文件夹。</summary>
+    [ObservableProperty] private bool _openFolderAfterShaderDownload;
+
+    /// <summary>光影下载开始后切到下载任务页。</summary>
+    [ObservableProperty] private bool _jumpToTasksAfterShaderDownload;
+
+    /// <summary>进入光影详情页时默认选中的版本筛选（0 = 全部，1 = 推荐）。</summary>
+    [ObservableProperty] private int _selectedShaderDefaultFilterIndex;
     [ObservableProperty] private string _status = "就绪";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isLaunching;

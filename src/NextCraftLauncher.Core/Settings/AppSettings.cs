@@ -39,6 +39,15 @@ public sealed class AppSettings
     /// <summary>打开材质包详情页时默认选中「推荐」而不是「全部」。</summary>
     public bool ResourcePackDetailStartsWithRecommend { get; set; }
 
+    /// <summary>下载光影完成后自动在文件管理器里打开所在文件夹并选中文件。</summary>
+    public bool OpenFolderAfterShaderDownload { get; set; } = true;
+
+    /// <summary>光影下载开始后切到下载任务页。</summary>
+    public bool JumpToTasksAfterShaderDownload { get; set; }
+
+    /// <summary>打开光影详情页时默认选中「推荐」而不是「全部」。</summary>
+    public bool ShaderDetailStartsWithRecommend { get; set; }
+
     /// <summary>游戏版本列表 / 清单的获取源，同时用于游戏文件与 Java 下载（默认自动）。</summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public DownloadMirror GameMirror { get; set; } = DownloadMirror.Automatic;

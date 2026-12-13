@@ -134,6 +134,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
+    partial void OnOpenFolderAfterShaderDownloadChanged(bool value)
+    {
+        _settings.OpenFolderAfterShaderDownload = value;
+        _settings.Save();
+    }
+
+    partial void OnJumpToTasksAfterShaderDownloadChanged(bool value)
+    {
+        _settings.JumpToTasksAfterShaderDownload = value;
+        _settings.Save();
+    }
+
+    partial void OnSelectedShaderDefaultFilterIndexChanged(int value)
+    {
+        if (value is < 0 or > 1) return;
+
+        _settings.ShaderDetailStartsWithRecommend = value == 1;
+        _settings.Save();
+    }
+
     partial void OnPlayerNameChanged(string value)
     {
         _settings.PlayerName = value;

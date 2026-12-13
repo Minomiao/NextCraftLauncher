@@ -405,7 +405,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             ModProjectType.Mod => _settings.ModDetailStartsWithRecommend,
             ModProjectType.ResourcePack => _settings.ResourcePackDetailStartsWithRecommend,
-            // 光影没有对应的设置项，默认停在「全部」。
+            ModProjectType.Shader => _settings.ShaderDetailStartsWithRecommend,
             _ => false,
         };
         SelectedModFile = null;
@@ -869,10 +869,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (task is null) return;
 
         // 下载已经进了任务队列；根据设置决定是否退出详情页并切到任务页。
-        // 光影复用材质包的下载行为设置。
-        var jumpToTasks = type == ModProjectType.Mod
-            ? JumpToTasksAfterModDownload
-            : JumpToTasksAfterResourcePackDownload;
+        var jumpToTasks = type switch
+        {
+            ModProjectType.Mod => JumpToTasksAfterModDownload,
+            ModProjectType.Shader => JumpToTasksAfterShaderDownload,
+            _ => JumpToTasksAfterResourcePackDownload,
+        };
         if (jumpToTasks)
         {
             CloseModDetail();
@@ -917,9 +919,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ModDetailStatus = $"已下载：{fileName}";
             Status = $"{typeLabel} 已下载：{fileName}";
 
-            var openFolder = type == ModProjectType.Mod
-                ? OpenFolderAfterModDownload
-                : OpenFolderAfterResourcePackDownload;
+            var openFolder = type switch
+            {
+                ModProjectType.Mod => OpenFolderAfterModDownload,
+                ModProjectType.Shader => OpenFolderAfterShaderDownload,
+                _ => OpenFolderAfterResourcePackDownload,
+            };
             if (openFolder)
                 RevealFile(target);
         }

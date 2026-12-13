@@ -860,24 +860,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsDownloadShadersSelected => CurrentDownloadSection == DownloadSection.Shaders;
 
-    /// <summary>Mod、材质包与光影共用同一个页面。</summary>
-    public bool IsDownloadContentSelected =>
-        CurrentDownloadSection is DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders;
+    public bool IsDownloadModpacksSelected => CurrentDownloadSection == DownloadSection.Modpacks;
 
-    /// <summary>当前内容页是 Mod、材质包还是光影（不在内容页时按 Mod 处理）。</summary>
+    /// <summary>Mod、材质包、光影与整合包共用同一个页面。</summary>
+    public bool IsDownloadContentSelected =>
+        CurrentDownloadSection is DownloadSection.Mods or DownloadSection.ResourcePacks or
+            DownloadSection.Shaders or DownloadSection.Modpacks;
+
+    /// <summary>当前内容页是 Mod、材质包、光影还是整合包（不在内容页时按 Mod 处理）。</summary>
     private ModProjectType CurrentContentType => CurrentDownloadSection switch
     {
         DownloadSection.ResourcePacks => ModProjectType.ResourcePack,
         DownloadSection.Shaders => ModProjectType.Shader,
+        DownloadSection.Modpacks => ModProjectType.Modpack,
         _ => ModProjectType.Mod,
     };
 
-    public bool IsModSearchLoaderVisible => CurrentContentType == ModProjectType.Mod;
+    public bool IsModSearchLoaderVisible => CurrentContentType is ModProjectType.Mod or ModProjectType.Modpack;
 
     public string ModSearchPlaceholder => CurrentContentType switch
     {
         ModProjectType.ResourcePack => "搜索材质包…",
         ModProjectType.Shader => "搜索光影…",
+        ModProjectType.Modpack => "搜索整合包…",
         _ => "搜索 Mod…",
     };
 
@@ -1128,6 +1133,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDownloadModsSelected));
         OnPropertyChanged(nameof(IsDownloadResourcePacksSelected));
         OnPropertyChanged(nameof(IsDownloadShadersSelected));
+        OnPropertyChanged(nameof(IsDownloadModpacksSelected));
         OnPropertyChanged(nameof(IsDownloadContentSelected));
         OnPropertyChanged(nameof(IsModSearchLoaderVisible));
         OnPropertyChanged(nameof(ModSearchPlaceholder));
@@ -1135,7 +1141,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDownloadRunningSelected));
         OnPropertyChanged(nameof(IsSubPageOpen));
 
-        if (value is DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders)
+        if (value is DownloadSection.Mods or DownloadSection.ResourcePacks or
+            DownloadSection.Shaders or DownloadSection.Modpacks)
         {
             EnterContentSection(CurrentContentType);
         }

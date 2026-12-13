@@ -67,12 +67,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public string SelectedModFileTitle => SelectedModFile?.Title ?? string.Empty;
 
+    /// <summary>详情页底部按钮文案：整合包是安装，其它是下载文件。</summary>
+    public string ModDownloadButtonText => _modDetailType == ModProjectType.Modpack ? "安装" : "下载";
+
     /// <summary>选中文件将落入的目录：带目标版本时给游戏版本的 mods，否则给本机的 mod 库。</summary>
     public string SelectedModFileFolder
     {
         get
         {
             if (SelectedModFile is not { } file) return string.Empty;
+
+            if (_modDetailType == ModProjectType.Modpack)
+                return $"将安装为新版本：{UniqueVersionName(ModpackBaseName(file))}";
 
             if (SelectedModFileTarget is { } target)
             {
@@ -117,7 +123,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task DownloadSelectedModFileAsync()
         => SelectedModFile is { } file
-            ? DownloadModVersionAsync(file, SelectedModFileTarget)
+            ? _modDetailType == ModProjectType.Modpack
+                ? InstallModpackAsync(file)
+                : DownloadModVersionAsync(file, SelectedModFileTarget)
             : Task.CompletedTask;
 
     /// <summary>搜索时可选的原版版本；在打开 Mod 页时用本地版本填充。</summary>
@@ -237,6 +245,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 ModProjectType.ResourcePack => "输入关键字搜索材质包",
                 ModProjectType.Shader => "输入关键字搜索光影",
+                ModProjectType.Modpack => "输入关键字搜索整合包",
                 _ => "输入关键字搜索 Mod",
             };
 
@@ -297,7 +306,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 SelectedModPlatform,
                 ModSearchText.Trim(),
                 SelectedModGameVersionFilter,
-                _modPageType == ModProjectType.Mod ? SelectedModLoaderFilter : null);
+                _modPageType is ModProjectType.Mod or ModProjectType.Modpack ? SelectedModLoaderFilter : null);
 
             ModStatus = "正在搜索…";
             ModProjects.Clear();
@@ -339,6 +348,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 {
                     ModProjectType.ResourcePack => "没有找到材质包",
                     ModProjectType.Shader => "没有找到光影",
+                    ModProjectType.Modpack => "没有找到整合包",
                     _ => "没有找到 Mod",
                 }
                 : string.Empty;
@@ -376,6 +386,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsModDetailOpen = true;
         ModDetailTitle = item.Name;
         ModDetailDescription = item.Description;
+        OnPropertyChanged(nameof(ModDownloadButtonText));
         ModVersionRows.Clear();
         _allModVersions.Clear();
         ModVersionFilters.Clear();
@@ -433,7 +444,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             RebuildModVersionFilters();
             ApplyModVersionFilter();
 
-            _ = FillDependencyTextAsync(item.Project.Platform, _allModVersions.ToList(), cts.Token);
+            // 整合包的版本列表也带项目依赖，但那不是安装时需要的前置，不展示。
+            if (item.Project.Type != ModProjectType.Modpack)
+                _ = FillDependencyTextAsync(item.Project.Platform, _allModVersions.ToList(), cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -562,18 +575,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _selectedModVersionFilter = null;
         }
 
-        var filters = new List<ModVersionFilterViewModel>(lines.Count + 2)
+        var filters = new List<ModVersionFilterViewModel>(lines.Count + 2);
+
+        // 推荐页按已安装版本分组，对整合包没有意义（它自己就是新版本）。
+        if (_modDetailType != ModProjectType.Modpack)
         {
-            new(RecommendFilter, "推荐", SelectModVersionFilter)
+            filters.Add(new(RecommendFilter, "推荐", SelectModVersionFilter)
             {
                 IsRecommend = true,
                 IsSelected = IsModRecommendSelected,
-            },
-            new(null, "全部", SelectModVersionFilter)
-            {
-                IsSelected = !IsModRecommendSelected && _selectedModVersionFilter is null,
-            },
-        };
+            });
+        }
+
+        filters.Add(new(null, "全部", SelectModVersionFilter)
+        {
+            IsSelected = !IsModRecommendSelected && _selectedModVersionFilter is null,
+        });
 
         foreach (var line in lines)
         {
@@ -598,7 +615,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SelectedModFile = null;
         SelectedModFileTarget = null;
 
-        if (IsModRecommendSelected)
+        if (IsModRecommendSelected && _modDetailType != ModProjectType.Modpack)
         {
             ApplyRecommendRows();
             return;
@@ -620,7 +637,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                      {
                          var loader = string.Empty;
                          var loaderOrder = 0;
-                         if (_modDetailType == ModProjectType.Mod)
+                         if (_modDetailType is ModProjectType.Mod or ModProjectType.Modpack)
                              (loader, loaderOrder) = LoaderOf(item.Version);
 
                          return (Line: VersionLineOf(item.Version), Loader: loader, LoaderOrder: loaderOrder,
@@ -656,6 +673,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 ModProjectType.ResourcePack => "该材质包没有可用文件",
                 ModProjectType.Shader => "该光影没有可用文件",
+                ModProjectType.Modpack => "该整合包没有可用文件",
                 _ => "该 Mod 没有可用文件",
             };
         }

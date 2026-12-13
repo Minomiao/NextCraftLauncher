@@ -205,6 +205,10 @@
                             Content="光影"
                             Command="{Binding ShowDownloadShadersCommand}" />
                     <Button Classes="side"
+                            Classes.selected="{Binding IsDownloadModpacksSelected}"
+                            Content="整合包"
+                            Command="{Binding ShowDownloadModpacksCommand}" />
+                    <Button Classes="side"
                             Classes.selected="{Binding IsDownloadJavaSelected}"
                             Content="Java"
                             Command="{Binding ShowDownloadJavaCommand}" />
@@ -699,7 +703,7 @@
                                 </StackPanel>
                                 <Button Grid.Column="1"
                                         Classes="primary"
-                                        Content="下载"
+                                        Content="{Binding ModDownloadButtonText}"
                                         Height="32"
                                         Padding="18,0"
                                         IsEnabled="{Binding HasSelectedModFile}"

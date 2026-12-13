@@ -6,6 +6,7 @@ public enum DownloadSection
     Mods,
     ResourcePacks,
     Shaders,
+    Modpacks,
     Java,
     Running,
 }

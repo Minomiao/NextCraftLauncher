@@ -230,6 +230,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ShowDownloadShaders() => CurrentDownloadSection = DownloadSection.Shaders;
 
     [RelayCommand]
+    private void ShowDownloadModpacks() => CurrentDownloadSection = DownloadSection.Modpacks;
+
+    [RelayCommand]
     private void ShowDownloadJava() => CurrentDownloadSection = DownloadSection.Java;
 
     [RelayCommand]

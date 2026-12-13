@@ -139,7 +139,7 @@ public partial class DownloadView : UserControl
                     ? ShaderVersionsList
                     : LoaderVersionsList
                 : RemoteVersionsList,
-            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders => viewModel.IsModDetailOpen
+            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders or DownloadSection.Modpacks => viewModel.IsModDetailOpen
                 ? ModVersionList
                 : ModResultsItems,
             DownloadSection.Java => JavaRuntimeList,
@@ -150,7 +150,7 @@ public partial class DownloadView : UserControl
         if (target is null) return;
 
         var isContentList = viewModel.CurrentDownloadSection is
-            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders;
+            DownloadSection.Mods or DownloadSection.ResourcePacks or DownloadSection.Shaders or DownloadSection.Modpacks;
         var rows = EnterAnimation.RealizedRows(target).ToList();
 
         if (rows.Count == 0)

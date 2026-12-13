@@ -797,6 +797,13 @@ public sealed class DownloadClient : IDisposable
             // 429 / 503 说明该节点整体不可用，直接冷却，后续文件不再尝试。
             _throttledUntil[prefix] = Environment.TickCount64 + (long)ThrottleCooldown.TotalMilliseconds;
             _failureCounts[prefix] = (PrefixFailureThreshold, Environment.TickCount64);
+
+            // 限流是按主机的：同站的其他路径也会被拦，整个主机一起降温，
+            // 让该轮剩下的文件直接走官方源，而不是每个路径都先撞一次 429。
+            if (GetHostKey(url) is { } throttledHost)
+                _sourceUnavailableUntil[throttledHost] =
+                    Environment.TickCount64 + (long)ThrottleCooldown.TotalMilliseconds;
+
             return;
         }
 

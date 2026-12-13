@@ -102,6 +102,9 @@ public static class MinecraftVersionDownloader
     /// </summary>
     private const long MinimumFileCost = 64 * 1024;
 
+    /// <summary>显式使用 BMCLAPI 时的并发上限，避免小文件洪峰把自己 IP 打到限流。</summary>
+    private const int BmclApiMaxDegree = 32;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -407,6 +410,14 @@ public static class MinecraftVersionDownloader
         // 先按保守并发跑；聚合速度掉到水位以下且并发槽全满时再加槽，避免一上来就被源限流。
         var maxDegree = Math.Max(1, options.MaxDegreeOfParallelism);
         var degree = Math.Clamp(options.InitialDegreeOfParallelism, 1, maxDegree);
+
+        // BMCLAPI 按 IP 限流，几十条连接同时拉小文件很快就会收到 429，
+        // 显式选镜像源时把并发压到一个温和的档位。
+        if (options.Mirror == DownloadMirror.BmclApi)
+        {
+            maxDegree = Math.Min(maxDegree, BmclApiMaxDegree);
+            degree = Math.Min(degree, maxDegree);
+        }
         using var slots = new SemaphoreSlim(degree, int.MaxValue);
         var tasks = new List<Task>(ordered.Count);
 

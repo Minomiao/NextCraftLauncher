@@ -94,9 +94,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnSelectedModFileTargetChanged(VersionItemViewModel? value)
         => OnPropertyChanged(nameof(SelectedModFileFolder));
 
-    /// <summary>选中一行：只高亮这一行，并记住它携带的目标版本。</summary>
+    /// <summary>选中一行：只高亮这一行，并记住它携带的目标版本；再点已选中的行则取消。</summary>
     private void SelectModFileRow(ModVersionListRowViewModel row)
     {
+        if (row.IsSelected)
+        {
+            foreach (var item in ModVersionRows)
+                item.IsSelected = false;
+
+            SelectedModFile = null;
+            SelectedModFileTarget = null;
+            return;
+        }
+
         foreach (var item in ModVersionRows)
             item.IsSelected = ReferenceEquals(item, row);
 
@@ -752,6 +762,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void SelectModVersionFilter(string? line)
     {
         var recommend = string.Equals(line, RecommendFilter, StringComparison.Ordinal);
+
+        // 再点一下已选中的筛选格就退回「全部」。
+        if (recommend
+                ? IsModRecommendSelected
+                : _selectedModVersionFilter is not null &&
+                  string.Equals(line, _selectedModVersionFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            line = null;
+            recommend = false;
+        }
+
         IsModRecommendSelected = recommend;
         _selectedModVersionFilter = recommend || string.IsNullOrWhiteSpace(line) ? null : line;
 

@@ -102,7 +102,7 @@ public partial class MainViewModel
     public ICommand PrimaryDownloadCommand =>
         DrivesShaderAction ? InstallShaderCommand : DownloadSelectedCommand;
 
-    public string PrimaryDownloadText => "下载选择版本";
+    public string PrimaryDownloadText => "下载选中版本";
 
     /// <summary>按钮悬停提示：光影页说明这次会装什么（会带上它需要的加载器）。</summary>
     public string PrimaryDownloadTip =>

@@ -118,6 +118,15 @@ public static class VersionIsolationDetector
         return new VersionIsolation(result, VersionIsolationSource.LauncherDefault);
     }
 
+    /// <summary>显式写入版本隔离配置（安装整合包这类必须隔离的场景用）。</summary>
+    public static void SetIsolation(string minecraftDirectory, string versionId, bool isolated)
+    {
+        var versionDirectory = Path.Combine(minecraftDirectory, "versions", versionId);
+        if (!Directory.Exists(versionDirectory)) return;
+
+        Persist(versionDirectory, isolated);
+    }
+
     /// <summary>两边都有值且不一致时，用较新的文件；只一边有值就用它。</summary>
     private static (bool Isolated, bool FromOwn) Resolve(bool? own, bool? fromPcl, string ownPath, string pclPath)
     {

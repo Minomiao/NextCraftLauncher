@@ -165,11 +165,12 @@ public static class ModCatalog
         {
             ModProjectType.ResourcePack => "resourcepack",
             ModProjectType.Shader => "shader",
+            ModProjectType.Modpack => "modpack",
             _ => "mod",
         };
         var facets = new List<string> { $"[\"project_type:{projectType}\"]" };
 
-        if (type == ModProjectType.Mod && !string.IsNullOrWhiteSpace(loader))
+        if (type is ModProjectType.Mod or ModProjectType.Modpack && !string.IsNullOrWhiteSpace(loader))
         {
             var tags = LoaderTags(loader);
             if (tags.Count > 0)
@@ -228,6 +229,7 @@ public static class ModCatalog
         {
             ModProjectType.ResourcePack => 12,
             ModProjectType.Shader => await ResolveShaderClassIdAsync(cancellationToken),
+            ModProjectType.Modpack => 4471,
             _ => 6,
         };
 
@@ -324,7 +326,7 @@ public static class ModCatalog
         if (!string.IsNullOrWhiteSpace(gameVersion))
             filters.Add("game_versions=" + Uri.EscapeDataString($"[\"{gameVersion}\"]"));
 
-        var tags = project.Type == ModProjectType.Mod && !string.IsNullOrWhiteSpace(loader)
+        var tags = project.Type is ModProjectType.Mod or ModProjectType.Modpack && !string.IsNullOrWhiteSpace(loader)
             ? LoaderTags(loader)
             : new List<string>();
         if (tags.Count > 0)

@@ -54,6 +54,7 @@ public static class ModSearchCache
         {
             ModProjectType.ResourcePack => "resourcepack_",
             ModProjectType.Shader => "shader_",
+            ModProjectType.Modpack => "modpack_",
             _ => string.Empty,
         };
         var name = prefix + Sanitize(gameVersion) + "_" + Sanitize(loader) + "_" + Sanitize(query);

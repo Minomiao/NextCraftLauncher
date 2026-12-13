@@ -6,12 +6,13 @@ public enum ModPlatform
     Modrinth,
 }
 
-/// <summary>内容类型：Mod、材质包与光影。</summary>
+/// <summary>内容类型：Mod、材质包、光影与整合包。</summary>
 public enum ModProjectType
 {
     Mod,
     ResourcePack,
     Shader,
+    Modpack,
 }
 
 /// <summary>社区 Mod 项目（Modrinth / CurseForge）。</summary>

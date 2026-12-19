@@ -55,8 +55,6 @@ public static class ModpackInstaller
     /// <summary>同时下载的整合包文件数；再多由全局连接预算统一节流。</summary>
     private const int MaxConcurrentFiles = 16;
 
-    private static readonly string[] OverridePrefixes = { "overrides/", "client-overrides/" };
-
     /// <summary>下载原版文件到 <c>versions/{versionName}</c>，与加载器安装共用同一个目录。</summary>
     public static async Task DownloadVanillaAsync(
         string minecraftDirectory,
@@ -147,7 +145,7 @@ public static class ModpackInstaller
         VersionIsolationDetector.SetIsolation(minecraftDirectory, versionName, true);
 
         await DownloadFilesAsync(versionDirectory, index.Files, options, cancellationToken);
-        ExtractOverrides(packFilePath, versionDirectory, options.Progress, cancellationToken);
+        ExtractOverrides(packFilePath, versionDirectory, index, options.Progress, cancellationToken);
 
         options.Progress?.Report(new ModpackInstallProgress(
             ModpackInstallStage.Finalizing, "写入整合包配置", Percent: 100));
@@ -249,6 +247,7 @@ public static class ModpackInstaller
     private static void ExtractOverrides(
         string packFilePath,
         string versionDirectory,
+        ModpackIndex index,
         IProgress<ModpackInstallProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -257,8 +256,14 @@ public static class ModpackInstaller
         progress?.Report(new ModpackInstallProgress(
             ModpackInstallStage.Overrides, "正在解压覆盖文件"));
 
-        // overrides 先铺，client-overrides 覆盖在它上面。
-        foreach (var prefix in OverridePrefixes)
+        // 主覆盖目录由索引指定（CurseForge 可自定义），再叠一层 client-overrides。
+        var prefixes = new List<string>();
+        var main = (index.OverridesFolder ?? "overrides").Trim().Trim('/', '\\');
+        if (main.Length > 0) prefixes.Add(main + "/");
+        if (!prefixes.Contains("client-overrides/", StringComparer.OrdinalIgnoreCase))
+            prefixes.Add("client-overrides/");
+
+        foreach (var prefix in prefixes)
         {
             foreach (var entry in archive.Entries)
             {

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 
 namespace NextCraftLauncher.Download.Modpacks;
@@ -10,7 +11,8 @@ public sealed record ModpackFile(
     long Size);
 
 /// <summary>
-/// Modrinth <c>modrinth.index.json</c> 的解析结果。
+/// 整合包索引的解析结果，兼容 Modrinth <c>modrinth.index.json</c>
+/// 与 CurseForge <c>manifest.json</c>（仅自包含、无外部下载项的包）。
 /// </summary>
 public sealed record ModpackIndex(
     string Name,
@@ -18,23 +20,34 @@ public sealed record ModpackIndex(
     string MinecraftVersion,
     string? Loader,
     string? LoaderVersion,
-    IReadOnlyList<ModpackFile> Files);
+    IReadOnlyList<ModpackFile> Files,
+    string OverridesFolder = "overrides");
 
 /// <summary>
-/// 读取 <c>.mrpack</c> 里的 <c>modrinth.index.json</c>。
-/// 依赖里的 <c>fabric-loader</c> / <c>quilt-loader</c> 会归一成加载器名，
-/// 文件按 <c>env.client</c> 过滤掉仅服务端的条目。
+/// 读取整合包索引。优先识别 Modrinth 的 <c>modrinth.index.json</c>，
+/// 其次识别 CurseForge 的 <c>manifest.json</c>。
 /// </summary>
 public static class ModpackIndexReader
 {
     public const string IndexEntryName = "modrinth.index.json";
 
+    public const string ManifestEntryName = "manifest.json";
+
     public static ModpackIndex Read(string archivePath)
     {
-        using var archive = System.IO.Compression.ZipFile.OpenRead(archivePath);
-        var entry = archive.GetEntry(IndexEntryName)
-                    ?? throw new InvalidDataException($"不是 Modrinth 整合包：缺少 {IndexEntryName}");
+        using var archive = ZipFile.OpenRead(archivePath);
 
+        if (archive.GetEntry(IndexEntryName) is { } indexEntry)
+            return ReadModrinth(indexEntry);
+
+        if (archive.GetEntry(ManifestEntryName) is { } manifestEntry)
+            return ReadCurseForge(manifestEntry);
+
+        throw new InvalidDataException("不是有效的整合包：缺少 modrinth.index.json 或 manifest.json。");
+    }
+
+    private static ModpackIndex ReadModrinth(ZipArchiveEntry entry)
+    {
         using var stream = entry.Open();
         using var document = JsonDocument.Parse(stream);
         var root = document.RootElement;
@@ -100,7 +113,8 @@ public static class ModpackIndexReader
                     ? String(hashes, "sha1")
                     : null;
 
-                files.Add(new ModpackFile(path, urls, sha1, Long(file, "fileSize")));
+                files.Add(new ModpackFile(
+                    path, urls, sha1, Long(file, "fileSize")));
             }
         }
 
@@ -110,7 +124,93 @@ public static class ModpackIndexReader
             minecraftVersion!,
             loader,
             loaderVersion,
-            files);
+            files,
+            "overrides");
+    }
+
+    /// <summary>
+    /// CurseForge 的 manifest。只接受 <c>files</c> 为空的自包含包：
+    /// 有外部下载项时只有 fileID、没有 URL，需要 API Key 才能解析。
+    /// </summary>
+    private static ModpackIndex ReadCurseForge(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        using var document = JsonDocument.Parse(stream);
+        var root = document.RootElement;
+
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("整合包 manifest.json 格式不正确。");
+
+        var manifestType = String(root, "manifestType");
+        if (!string.IsNullOrWhiteSpace(manifestType) &&
+            !string.Equals(manifestType, "minecraftModpack", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new NotSupportedException($"不支持的整合包类型：{manifestType}。");
+        }
+
+        if (!root.TryGetProperty("minecraft", out var minecraft) || minecraft.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("整合包没有声明 Minecraft 版本。");
+
+        var minecraftVersion = String(minecraft, "version");
+        if (string.IsNullOrWhiteSpace(minecraftVersion))
+            throw new InvalidDataException("整合包没有声明 Minecraft 版本。");
+
+        string? loader = null;
+        string? loaderVersion = null;
+
+        if (minecraft.TryGetProperty("modLoaders", out var loaders) && loaders.ValueKind == JsonValueKind.Array)
+        {
+            JsonElement? chosen = null;
+
+            foreach (var loaderEntry in loaders.EnumerateArray())
+            {
+                if (loaderEntry.ValueKind != JsonValueKind.Object) continue;
+                if (chosen is null) chosen = loaderEntry;
+
+                if (loaderEntry.TryGetProperty("primary", out var primary) &&
+                    primary.ValueKind == JsonValueKind.True)
+                {
+                    chosen = loaderEntry;
+                    break;
+                }
+            }
+
+            if (chosen is { } value && String(value, "id") is { Length: > 0 } id)
+            {
+                var dash = id.IndexOf('-');
+                if (dash > 0)
+                {
+                    loader = id[..dash].Trim().ToLowerInvariant();
+                    loaderVersion = id[(dash + 1)..].Trim();
+                }
+                else
+                {
+                    loader = id.Trim().ToLowerInvariant();
+                }
+            }
+        }
+
+        var externalFiles = 0;
+        if (root.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array)
+            externalFiles = files.GetArrayLength();
+
+        if (externalFiles > 0)
+        {
+            throw new NotSupportedException(
+                $"该整合包需要从 CurseForge 下载 {externalFiles} 个文件，暂不支持自动获取（需要 CurseForge API Key）。");
+        }
+
+        var overrides = String(root, "overrides");
+        if (string.IsNullOrWhiteSpace(overrides)) overrides = "overrides";
+
+        return new ModpackIndex(
+            String(root, "name") ?? string.Empty,
+            String(root, "version") ?? string.Empty,
+            minecraftVersion!,
+            loader,
+            loaderVersion,
+            Array.Empty<ModpackFile>(),
+            overrides);
     }
 
     private static string? String(JsonElement element, string name)

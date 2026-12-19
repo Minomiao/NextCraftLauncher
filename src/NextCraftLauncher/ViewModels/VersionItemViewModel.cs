@@ -34,9 +34,14 @@ public sealed partial class VersionItemViewModel : ObservableObject
 
     [ObservableProperty] private string _iconName;
 
+    /// <summary>整合包自带的图标（PNG/JPG/WebP），不受手动指定图标影响。</summary>
+    public Bitmap? PackIcon => _customIconPath is not null ? LoadCustomIcon(_customIconPath) : null;
+
+    /// <summary>版本目录 NCL/icon.* 里有整合包图标。</summary>
+    public bool HasPackIcon => PackIcon is not null;
+
     /// <summary>整合包自带的图标（PNG/JPG/WebP），用户手动指定图标时不使用。</summary>
-    public Bitmap? CustomIcon =>
-        _userIcon is null && _customIconPath is not null ? LoadCustomIcon(_customIconPath) : null;
+    public Bitmap? CustomIcon => _userIcon is null ? PackIcon : null;
 
     /// <summary>版本目录 NCL/icon.* 里有可用的整合包图标，且用户没有手动指定图标。</summary>
     public bool HasCustomIcon => CustomIcon is not null;

@@ -62,6 +62,13 @@ public partial class MainViewModel
             ? VersionIconOptions[SelectedVersionIconIndex]
             : VersionIconOptions[0];
 
+    /// <summary>收起状态下显示整合包图标：当前选「自动」且该版本带整合包图标。</summary>
+    public bool ShowSelectedPackIcon =>
+        SelectedVersionIconIndex == 0 && VersionSettingsVersion?.HasPackIcon == true;
+
+    /// <summary>收起状态下显示方块 / 加载器图标。</summary>
+    public bool ShowSelectedBlockIcon => !ShowSelectedPackIcon && SelectedVersionIcon.HasIcon;
+
     /// <summary>该版本游戏目录里的 Mod（mods 下的 jar）。</summary>
     public RangeObservableCollection<VersionContentItemViewModel> VersionMods { get; } = new();
 
@@ -90,8 +97,10 @@ public partial class MainViewModel
 
     partial void OnSelectedVersionIconIndexChanged(int value)
     {
-        OnPropertyChanged(nameof(SelectedVersionIcon));
         ApplyVersionIcon(value);
+        OnPropertyChanged(nameof(SelectedVersionIcon));
+        OnPropertyChanged(nameof(ShowSelectedPackIcon));
+        OnPropertyChanged(nameof(ShowSelectedBlockIcon));
     }
 
     partial void OnVersionInputErrorChanged(string? value)

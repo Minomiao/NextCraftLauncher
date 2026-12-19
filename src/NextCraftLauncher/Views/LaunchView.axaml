@@ -713,11 +713,17 @@
                                         Margin="0,0,8,0"
                                         Click="OnToggleIconPickerClick">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                        <Image Width="20"
+                                               Height="20"
+                                               Source="{Binding VersionSettingsVersion.PackIcon}"
+                                               IsVisible="{Binding ShowSelectedPackIcon}"
+                                               RenderOptions.BitmapInterpolationMode="HighQuality"
+                                               VerticalAlignment="Center" />
                                         <controls:BlockIcon Width="20"
                                                             Height="20"
                                                             AlignToOutline="True"
                                                             Block="{Binding SelectedVersionIcon.IconName}"
-                                                            IsVisible="{Binding SelectedVersionIcon.HasIcon}"
+                                                            IsVisible="{Binding ShowSelectedBlockIcon}"
                                                             VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding SelectedVersionIcon.Label}"
@@ -753,6 +759,12 @@
                                                 <StackPanel Orientation="Horizontal"
                                                             Spacing="8"
                                                             Margin="2,3">
+                                                    <Image Width="20"
+                                                           Height="20"
+                                                           Source="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).VersionSettingsVersion.PackIcon}"
+                                                           IsVisible="{Binding !HasIcon}"
+                                                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                           VerticalAlignment="Center" />
                                                     <controls:BlockIcon Width="20"
                                                                         Height="20"
                                                                         AlignToOutline="True"

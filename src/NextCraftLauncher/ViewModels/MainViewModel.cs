@@ -1121,7 +1121,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     partial void OnVersionSettingsVersionChanged(VersionItemViewModel? value)
-        => OnPropertyChanged(nameof(VersionPageTitle));
+    {
+        OnPropertyChanged(nameof(VersionPageTitle));
+        OnPropertyChanged(nameof(ShowSelectedPackIcon));
+        OnPropertyChanged(nameof(ShowSelectedBlockIcon));
+    }
 
     partial void OnIsRemoteVersionDetailOpenChanged(bool value)
         => OnPropertyChanged(nameof(IsSubPageOpen));

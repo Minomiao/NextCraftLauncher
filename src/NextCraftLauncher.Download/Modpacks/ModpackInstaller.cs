@@ -290,6 +290,48 @@ public static class ModpackInstaller
                 entry.ExtractToFile(target, overwrite: true);
             }
         }
+
+        ExtractIcon(archive, versionDirectory, index, cancellationToken);
+    }
+
+    /// <summary>整合包自带图标时解压到 <c>NCL/icon.*</c>，供版本列表显示。</summary>
+    private static void ExtractIcon(
+        ZipArchive archive,
+        string versionDirectory,
+        ModpackIndex index,
+        CancellationToken cancellationToken)
+    {
+        var overrides = (index.OverridesFolder ?? "overrides").Trim().Trim('/', '\\');
+        var candidates = new List<string>
+        {
+            "icon.png",
+            "icon.jpg",
+            "icon.jpeg",
+            "icon.webp",
+            "pack.png",
+        };
+        if (overrides.Length > 0)
+        {
+            candidates.Add(overrides + "/icon.png");
+            candidates.Add(overrides + "/pack.png");
+        }
+
+        foreach (var candidate in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var entry = archive.Entries.FirstOrDefault(item =>
+                string.Equals(item.FullName.Replace('\\', '/'), candidate, StringComparison.OrdinalIgnoreCase));
+            if (entry is null) continue;
+
+            var extension = Path.GetExtension(candidate);
+            var target = Path.Combine(versionDirectory, "NCL", "icon" + extension);
+            var parent = Path.GetDirectoryName(target);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+
+            entry.ExtractToFile(target, overwrite: true);
+            return;
+        }
     }
 
     /// <summary>把相对路径拼到版本目录下；越界的路径（zip slip）返回 null。</summary>

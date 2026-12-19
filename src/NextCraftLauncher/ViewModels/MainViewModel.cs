@@ -564,7 +564,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private VersionItemViewModel? _selectedVersion;
     [ObservableProperty] private GameFolderItemViewModel? _selectedGameFolder;
     [ObservableProperty] private JavaRuntime? _selectedJava;
-    [ObservableProperty] private string _playerName = "Player";
+    [ObservableProperty] private string _playerName = string.Empty;
     [ObservableProperty] private bool _isMicrosoftAccount;
     [ObservableProperty] private bool _hasMicrosoftAccount;
     [ObservableProperty] private string _accountDisplayName = "未登录";

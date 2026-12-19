@@ -15,7 +15,14 @@ public sealed class AppSettings
     /// <summary>每个版本的显示图标覆盖（版本目录 → 图标名）。</summary>
     public Dictionary<string, string> VersionIcons { get; set; } = new();
     public string? JavaPath { get; set; }
-    public string PlayerName { get; set; } = "Player";
+    public string PlayerName { get; set; } = CreateDefaultPlayerName();
+
+    /// <summary>旧版本写死的默认游戏名，读到后换成随机生成的默认名。</summary>
+    public const string LegacyDefaultPlayerName = "Player";
+
+    /// <summary>生成一个符合 Minecraft 命名规则的随机默认名，避免所有离线玩家都叫 Player。</summary>
+    public static string CreateDefaultPlayerName()
+        => $"Steve_{Random.Shared.Next(1000, 10000)}";
 
     /// <summary>上次使用的账号类型：<c>offline</c> 或 <c>microsoft</c>。</summary>
     public string AccountType { get; set; } = "offline";
@@ -148,12 +155,16 @@ public sealed class AppSettings
             {
                 var fallback = new AppSettings();
                 fallback.Normalize();
+                fallback.Save();
                 return fallback;
             }
 
             var json = File.ReadAllText(SettingsFilePath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            var previousName = settings.PlayerName;
             settings.Normalize();
+            if (!string.Equals(previousName, settings.PlayerName, StringComparison.Ordinal))
+                settings.Save();
             return settings;
         }
         catch (Exception)
@@ -202,6 +213,12 @@ public sealed class AppSettings
         HiddenVersions = hiddenVersions;
 
         VersionIcons = NormalizeVersionMap(VersionIcons);
+
+        if (string.IsNullOrWhiteSpace(PlayerName) ||
+            string.Equals(PlayerName.Trim(), LegacyDefaultPlayerName, StringComparison.OrdinalIgnoreCase))
+        {
+            PlayerName = CreateDefaultPlayerName();
+        }
 
         ThemeAccent = NormalizeAccent(ThemeAccent);
     }

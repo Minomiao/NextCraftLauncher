@@ -196,7 +196,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             !string.IsNullOrEmpty(_account.Uuid) &&
             _account.AccessTokenExpiresAt - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(5))
         {
-            return (_account.Name ?? "Player", _account.Uuid, _account.AccessToken, _account.Xuid);
+            return (_account.Name ?? PlayerName, _account.Uuid, _account.AccessToken, _account.Xuid);
         }
 
         if (string.IsNullOrWhiteSpace(_account.RefreshToken))

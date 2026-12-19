@@ -49,7 +49,7 @@ public static class LaunchPlanBuilder
 
         var environment = LaunchEnvironment.Current;
         var username = string.IsNullOrWhiteSpace(options.PlayerName)
-            ? AppSettings.CreateDefaultPlayerName()
+            ? DefaultPlayerNames.Create()
             : options.PlayerName.Trim();
 
         // 正版账号使用登录得到的令牌与 UUID；否则退回离线账号。

@@ -6,7 +6,7 @@ namespace NextCraftLauncher.Core.Settings;
 
 /// <summary>
 /// 默认离线玩家名：随机单词 + 下划线 + 4 位随机数字，如 <c>falcon_4821</c>。
-/// 单词表来自 <c>Assets/player-names.txt</c>，以内嵌资源形式打进程序集。
+/// 单词表来自 Core 项目的 <c>Assets/player-names.txt</c>，以内嵌资源形式打进程序集。
 /// </summary>
 public static class DefaultPlayerNames
 {

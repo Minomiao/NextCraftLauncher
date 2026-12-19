@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\NextCraftLauncher\Assets\player-names.txt"
+    <EmbeddedResource Include="Assets\player-names.txt"
                       LogicalName="NextCraftLauncher.Core.Assets.player-names.txt" />
   </ItemGroup>
 

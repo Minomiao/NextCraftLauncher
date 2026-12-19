@@ -192,7 +192,6 @@ public partial class MainViewModel
     {
         var modsDirectory = Path.Combine(gameDirectory, "mods");
         var disabledDirectory = DisabledContentDirectory(gameDirectory, "mods");
-        MigrateLegacyDisabledMods(modsDirectory, disabledDirectory);
 
         var entries = new List<(string Path, bool Disabled)>();
 
@@ -212,8 +211,6 @@ public partial class MainViewModel
         {
             Collect(modsDirectory, disabled: false);
             Collect(disabledDirectory, disabled: true);
-            // 旧目录迁移失败时仍然能读到里面的 Mod。
-            Collect(LegacyDisabledModsDirectory(modsDirectory), disabled: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -285,39 +282,6 @@ public partial class MainViewModel
     private static string DisabledContentDirectory(string gameDirectory, string contentFolder)
         => Path.Combine(gameDirectory, "NCL", "disabled", contentFolder);
 
-    private static string LegacyDisabledModsDirectory(string modsDirectory)
-        => Path.Combine(modsDirectory, "ncl", "disabled");
-
-    /// <summary>旧版本把禁用的 Mod 放在 mods/ncl/disabled，读到后搬到共享的 NCL/disabled/mods。</summary>
-    private static void MigrateLegacyDisabledMods(string modsDirectory, string disabledDirectory)
-    {
-        var legacy = LegacyDisabledModsDirectory(modsDirectory);
-        if (!Directory.Exists(legacy)) return;
-
-        try
-        {
-            Directory.CreateDirectory(disabledDirectory);
-
-            foreach (var path in Directory.EnumerateFiles(legacy))
-            {
-                var destination = UniquePath(Path.Combine(disabledDirectory, Path.GetFileName(path)));
-                File.Move(path, destination);
-            }
-
-            if (!Directory.EnumerateFileSystemEntries(legacy).Any()) Directory.Delete(legacy);
-
-            if (Path.GetDirectoryName(legacy) is { } legacyRoot &&
-                Directory.Exists(legacyRoot) &&
-                !Directory.EnumerateFileSystemEntries(legacyRoot).Any())
-            {
-                Directory.Delete(legacyRoot);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            LauncherLog.Warn($"迁移禁用 Mod 目录失败：{exception.Message}");
-        }
-    }
 
     private static bool IsModFile(string path) =>
         path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||

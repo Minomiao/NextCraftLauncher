@@ -9,6 +9,44 @@
              x:Class="NextCraftLauncher.Views.LaunchView"
              x:DataType="vm:MainViewModel">
 
+    <UserControl.Resources>
+        <!-- Mod / 材质包 / 光影共用的内容行 -->
+        <DataTemplate x:Key="VersionContentRowTemplate" x:DataType="vm:VersionContentItemViewModel">
+            <Grid Classes="modRow"
+                  Classes.dim="{Binding IsDisabled}"
+                  Classes.incompatible="{Binding IsIncompatible}"
+                  ColumnDefinitions="Auto,*,Auto">
+                <Ellipse Width="6"
+                         Height="6"
+                         Margin="0,0,8,0"
+                         VerticalAlignment="Center"
+                         Fill="{DynamicResource MutedTextBrush}"
+                         IsVisible="{Binding IsDisabled}" />
+                <Ellipse Width="6"
+                         Height="6"
+                         Margin="0,0,8,0"
+                         VerticalAlignment="Center"
+                         Fill="{DynamicResource ErrorFillBrush}"
+                         IsVisible="{Binding IsIncompatible}" />
+                <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="{Binding Name}"
+                               Classes="bodyStrong"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}"
+                               Classes="caption"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="2"
+                        Classes="rowAction"
+                        Content="{Binding ToggleLabel}"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ToggleVersionContentCommand}"
+                        CommandParameter="{Binding}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <UserControl.Styles>
         <!-- 列表容器保持全宽，靠 item 边距手动内缩；这样进入动画有足够空间，不会被列表视口裁切 -->
         <Style Selector="ListBox.enterRight30 ListBoxItem">
@@ -684,6 +722,10 @@
                                 Content="材质"
                                 Command="{Binding ShowVersionResourcePacksCommand}" />
                         <Button Classes="side"
+                                Classes.selected="{Binding IsVersionShadersSelected}"
+                                Content="光影"
+                                Command="{Binding ShowVersionShadersCommand}" />
+                        <Button Classes="side"
                                 Classes.selected="{Binding IsVersionExportSelected}"
                                 Content="导出"
                                 Command="{Binding ShowVersionExportCommand}" />
@@ -864,44 +906,8 @@
                                      ItemsSource="{Binding VersionMods}"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Padding="0">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:VersionContentItemViewModel">
-                                        <Grid Classes="modRow"
-                                              Classes.dim="{Binding IsDisabled}"
-                                              Classes.incompatible="{Binding IsIncompatible}"
-                                              ColumnDefinitions="Auto,*,Auto">
-                                            <Ellipse Width="6"
-                                                     Height="6"
-                                                     Margin="0,0,8,0"
-                                                     VerticalAlignment="Center"
-                                                     Fill="{DynamicResource MutedTextBrush}"
-                                                     IsVisible="{Binding IsDisabled}" />
-                                            <Ellipse Width="6"
-                                                     Height="6"
-                                                     Margin="0,0,8,0"
-                                                     VerticalAlignment="Center"
-                                                     Fill="{DynamicResource ErrorFillBrush}"
-                                                     IsVisible="{Binding IsIncompatible}" />
-                                            <StackPanel Grid.Column="1" Spacing="1">
-                                                <TextBlock Text="{Binding Name}"
-                                                           Classes="bodyStrong"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Detail}"
-                                                           Classes="caption"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <Button Grid.Column="2"
-                                                    Classes="rowAction"
-                                                    Content="{Binding ToggleLabel}"
-                                                    Margin="8,0,0,0"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ToggleModCommand}"
-                                                    CommandParameter="{Binding}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                     Padding="0"
+                                     ItemTemplate="{StaticResource VersionContentRowTemplate}" />
 
                             <TextBlock Text="mods 文件夹里还没有 Mod。"
                                        IsVisible="{Binding !HasVersionMods}"
@@ -930,23 +936,41 @@
                                      ItemsSource="{Binding VersionResourcePacks}"
                                      Background="Transparent"
                                      BorderThickness="0"
-                                     Padding="0">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:VersionContentItemViewModel">
-                                        <StackPanel Spacing="1" Margin="3,3">
-                                            <TextBlock Text="{Binding Name}"
-                                                       Classes="bodyStrong"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Detail}"
-                                                       Classes="caption"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
+                                     Padding="0"
+                                     ItemTemplate="{StaticResource VersionContentRowTemplate}" />
 
                             <TextBlock Text="resourcepacks 文件夹里还没有材质包。"
                                        IsVisible="{Binding !HasVersionResourcePacks}"
+                                       Classes="placeholder"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- 光影：该版本 shaderpacks 目录里的内容 -->
+                    <Grid Grid.Column="1"
+                          IsVisible="{Binding IsVersionShadersSelected}"
+                          RowDefinitions="Auto,*"
+                          RowSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
+                            <TextBlock Text="光影" Classes="subsection" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding VersionShadersCountText}"
+                                       Classes="caption"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <ListBox x:Name="VersionShadersList"
+                                     Classes="enterRight30"
+                                     ItemsSource="{Binding VersionShaders}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0"
+                                     ItemTemplate="{StaticResource VersionContentRowTemplate}" />
+
+                            <TextBlock Text="shaderpacks 文件夹里还没有光影。"
+                                       IsVisible="{Binding !HasVersionShaders}"
                                        Classes="placeholder"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />

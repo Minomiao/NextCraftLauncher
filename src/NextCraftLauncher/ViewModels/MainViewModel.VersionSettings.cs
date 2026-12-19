@@ -75,12 +75,18 @@ public partial class MainViewModel
     /// <summary>该版本游戏目录里的材质包（resourcepacks 下的 zip 与文件夹）。</summary>
     public RangeObservableCollection<VersionContentItemViewModel> VersionResourcePacks { get; } = new();
 
+    /// <summary>该版本游戏目录里的光影包（shaderpacks 下的 zip 与文件夹）。</summary>
+    public RangeObservableCollection<VersionContentItemViewModel> VersionShaders { get; } = new();
+
     public bool HasVersionMods => VersionMods.Count > 0;
 
     public bool HasVersionResourcePacks => VersionResourcePacks.Count > 0;
 
+    public bool HasVersionShaders => VersionShaders.Count > 0;
+
     [ObservableProperty] private string _versionModsCountText = string.Empty;
     [ObservableProperty] private string _versionResourcePacksCountText = string.Empty;
+    [ObservableProperty] private string _versionShadersCountText = string.Empty;
 
     [ObservableProperty] private bool _isVersionInputDialogOpen;
 
@@ -128,15 +134,16 @@ public partial class MainViewModel
         _ = LoadVersionContentAsync(version);
     }
 
-    /// <summary>读取该版本的 mods / resourcepacks 目录；路径解析与文件扫描都在后台线程。</summary>
+    /// <summary>读取该版本的 mods / resourcepacks / shaderpacks 目录；路径解析与文件扫描都在后台线程。</summary>
     private async Task LoadVersionContentAsync(VersionItemViewModel version)
     {
         List<VersionContentItemViewModel> mods;
         List<VersionContentItemViewModel> packs;
+        List<VersionContentItemViewModel> shaders;
 
         try
         {
-            (mods, packs) = await Task.Run(() => ReadVersionContent(version), _lifetime.Token);
+            (mods, packs, shaders) = await Task.Run(() => ReadVersionContent(version), _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
@@ -153,19 +160,24 @@ public partial class MainViewModel
 
         VersionMods.ReplaceAll(mods);
         VersionResourcePacks.ReplaceAll(packs);
+        VersionShaders.ReplaceAll(shaders);
         VersionModsCountText = $"共 {mods.Count} 个";
         VersionResourcePacksCountText = $"共 {packs.Count} 个";
+        VersionShadersCountText = $"共 {shaders.Count} 个";
         OnPropertyChanged(nameof(HasVersionMods));
         OnPropertyChanged(nameof(HasVersionResourcePacks));
+        OnPropertyChanged(nameof(HasVersionShaders));
     }
 
-    private (List<VersionContentItemViewModel> Mods, List<VersionContentItemViewModel> Packs) ReadVersionContent(
-        VersionItemViewModel version)
+    private (List<VersionContentItemViewModel> Mods, List<VersionContentItemViewModel> Packs,
+        List<VersionContentItemViewModel> Shaders) ReadVersionContent(VersionItemViewModel version)
     {
         var gameDirectory = ResolveGameDirectory(version);
 
-        return (ReadMods(Path.Combine(gameDirectory, "mods"), version.Summary.Loader, version.Summary.ClientVersion),
-            ReadResourcePacks(Path.Combine(gameDirectory, "resourcepacks")));
+        return (
+            ReadMods(gameDirectory, version.Summary.Loader, version.Summary.ClientVersion),
+            ReadPacks(gameDirectory, "resourcepacks", VersionContentKind.ResourcePack),
+            ReadPacks(gameDirectory, "shaderpacks", VersionContentKind.ShaderPack));
     }
 
     /// <summary>该版本实际使用的游戏目录：隔离版本用版本目录，否则用 .minecraft。</summary>
@@ -176,29 +188,32 @@ public partial class MainViewModel
     }
 
     private static List<VersionContentItemViewModel> ReadMods(
-        string directory, string? loader, string? minecraftVersion)
+        string gameDirectory, string? loader, string? minecraftVersion)
     {
+        var modsDirectory = Path.Combine(gameDirectory, "mods");
+        var disabledDirectory = DisabledContentDirectory(gameDirectory, "mods");
+        MigrateLegacyDisabledMods(modsDirectory, disabledDirectory);
+
         var entries = new List<(string Path, bool Disabled)>();
 
-        void Collect(string path, bool disabled)
+        void Collect(string directory, bool disabled)
         {
-            if (IsModFile(path)) entries.Add((path, disabled));
+            if (!Directory.Exists(directory)) return;
+
+            foreach (var path in Directory.EnumerateFiles(directory))
+            {
+                if (!IsModFile(path)) continue;
+                var isDisabled = disabled || path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                entries.Add((path, isDisabled));
+            }
         }
 
         try
         {
-            if (Directory.Exists(directory))
-            {
-                foreach (var path in Directory.EnumerateFiles(directory))
-                    Collect(path, path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase));
-            }
-
-            var disabledDirectory = DisabledModsDirectory(directory);
-            if (Directory.Exists(disabledDirectory))
-            {
-                foreach (var path in Directory.EnumerateFiles(disabledDirectory))
-                    Collect(path, disabled: true);
-            }
+            Collect(modsDirectory, disabled: false);
+            Collect(disabledDirectory, disabled: true);
+            // 旧目录迁移失败时仍然能读到里面的 Mod。
+            Collect(LegacyDisabledModsDirectory(modsDirectory), disabled: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -225,48 +240,110 @@ public partial class MainViewModel
         return items;
     }
 
-    /// <summary>
-    /// 禁用中的 Mod 统一放在 <c>mods/ncl/disabled</c>。各加载器都只扫 mods 第一层，
-    /// 放进子目录即等于禁用，移回第一层即恢复。
-    /// </summary>
-    private static string DisabledModsDirectory(string modsDirectory)
-        => Path.Combine(modsDirectory, "ncl", "disabled");
-
-    private static List<VersionContentItemViewModel> ReadResourcePacks(string directory)
+    private static List<VersionContentItemViewModel> ReadPacks(
+        string gameDirectory, string folder, VersionContentKind kind)
     {
         var items = new List<VersionContentItemViewModel>();
 
-        try
+        void Collect(string directory, bool disabled)
         {
-            if (Directory.Exists(directory))
+            if (!Directory.Exists(directory)) return;
+
+            foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
             {
-                foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
+                if (entry is FileInfo file)
                 {
-                    if (entry is FileInfo file && !IsResourcePackFile(file.Name)) continue;
-                    items.Add(VersionContentItemViewModel.ForResourcePack(entry));
+                    if (!IsPackFile(file.Name)) continue;
+                    var isDisabled = disabled || file.Name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                    items.Add(VersionContentItemViewModel.ForPack(entry, kind, isDisabled));
+                }
+                else
+                {
+                    items.Add(VersionContentItemViewModel.ForPack(entry, kind, disabled));
                 }
             }
         }
+
+        try
+        {
+            Collect(Path.Combine(gameDirectory, folder), disabled: false);
+            Collect(DisabledContentDirectory(gameDirectory, folder), disabled: true);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LauncherLog.Warn($"读取材质包列表失败：{exception.Message}");
+            LauncherLog.Warn($"读取 {folder} 列表失败：{exception.Message}");
         }
 
         items.Sort((left, right) => NaturalStringComparer.Instance.Compare(left.Name, right.Name));
         return items;
     }
 
+    /// <summary>
+    /// 禁用中的内容统一放在游戏目录的 <c>NCL/disabled/{mods,resourcepacks,shaderpacks}</c>。
+    /// 游戏只扫描各目录第一层，移出原目录即等于禁用，移回第一层即恢复；三类内容共用外层 NCL。
+    /// </summary>
+    private static string DisabledContentDirectory(string gameDirectory, string contentFolder)
+        => Path.Combine(gameDirectory, "NCL", "disabled", contentFolder);
+
+    private static string LegacyDisabledModsDirectory(string modsDirectory)
+        => Path.Combine(modsDirectory, "ncl", "disabled");
+
+    /// <summary>旧版本把禁用的 Mod 放在 mods/ncl/disabled，读到后搬到共享的 NCL/disabled/mods。</summary>
+    private static void MigrateLegacyDisabledMods(string modsDirectory, string disabledDirectory)
+    {
+        var legacy = LegacyDisabledModsDirectory(modsDirectory);
+        if (!Directory.Exists(legacy)) return;
+
+        try
+        {
+            Directory.CreateDirectory(disabledDirectory);
+
+            foreach (var path in Directory.EnumerateFiles(legacy))
+            {
+                var destination = UniquePath(Path.Combine(disabledDirectory, Path.GetFileName(path)));
+                File.Move(path, destination);
+            }
+
+            if (!Directory.EnumerateFileSystemEntries(legacy).Any()) Directory.Delete(legacy);
+
+            if (Path.GetDirectoryName(legacy) is { } legacyRoot &&
+                Directory.Exists(legacyRoot) &&
+                !Directory.EnumerateFileSystemEntries(legacyRoot).Any())
+            {
+                Directory.Delete(legacyRoot);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LauncherLog.Warn($"迁移禁用 Mod 目录失败：{exception.Message}");
+        }
+    }
+
     private static bool IsModFile(string path) =>
         path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsResourcePackFile(string name) =>
+    private static bool IsPackFile(string name) =>
         name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(".zip.disabled", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>启用 / 禁用一项 Mod：在 mods 与 mods/ncl/disabled 之间移动文件。</summary>
+    private static string ContentFolder(VersionContentKind kind) => kind switch
+    {
+        VersionContentKind.ResourcePack => "resourcepacks",
+        VersionContentKind.ShaderPack => "shaderpacks",
+        _ => "mods",
+    };
+
+    private static string ContentLabel(VersionContentKind kind) => kind switch
+    {
+        VersionContentKind.ResourcePack => "材质包",
+        VersionContentKind.ShaderPack => "光影",
+        _ => "Mod",
+    };
+
+    /// <summary>启用 / 禁用一项本地内容：在原目录与 NCL/disabled 对应子目录之间移动。</summary>
     [RelayCommand]
-    private async Task ToggleModAsync(VersionContentItemViewModel? item)
+    private async Task ToggleVersionContentAsync(VersionContentItemViewModel? item)
     {
         if (item is null || VersionSettingsVersion is not { } version) return;
 
@@ -275,7 +352,7 @@ public partial class MainViewModel
 
         try
         {
-            destination = await Task.Run(() => MoveMod(version, item.FilePath, enable), _lifetime.Token);
+            destination = await Task.Run(() => MoveContent(version, item, enable), _lifetime.Token);
         }
         catch (OperationCanceledException)
         {
@@ -283,8 +360,20 @@ public partial class MainViewModel
         }
         catch (Exception exception)
         {
-            LauncherLog.Warn($"{(enable ? "启用" : "禁用")} Mod 失败（{item.Name}）：{exception.Message}");
-            VersionModsCountText = "操作失败：文件可能正被游戏占用";
+            LauncherLog.Warn($"{(enable ? "启用" : "禁用")}{ContentLabel(item.Kind)} 失败（{item.Name}）：{exception.Message}");
+            var message = "操作失败：文件可能正被游戏占用";
+            switch (item.Kind)
+            {
+                case VersionContentKind.ResourcePack:
+                    VersionResourcePacksCountText = message;
+                    break;
+                case VersionContentKind.ShaderPack:
+                    VersionShadersCountText = message;
+                    break;
+                default:
+                    VersionModsCountText = message;
+                    break;
+            }
             return;
         }
 
@@ -292,26 +381,31 @@ public partial class MainViewModel
         item.ApplyMove(destination, disabled: !enable);
     }
 
-    private string MoveMod(VersionItemViewModel version, string sourcePath, bool enable)
+    private string MoveContent(VersionItemViewModel version, VersionContentItemViewModel item, bool enable)
     {
-        var modsDirectory = Path.Combine(ResolveGameDirectory(version), "mods");
-        var targetDirectory = enable ? modsDirectory : DisabledModsDirectory(modsDirectory);
+        var gameDirectory = ResolveGameDirectory(version);
+        var folder = ContentFolder(item.Kind);
+        var rootDirectory = Path.Combine(gameDirectory, folder);
+        var targetDirectory = enable ? rootDirectory : DisabledContentDirectory(gameDirectory, folder);
 
         Directory.CreateDirectory(targetDirectory);
 
-        var name = Path.GetFileName(sourcePath);
-        if (name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+        var name = Path.GetFileName(item.FilePath);
+        if (!item.IsDirectory && name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
             name = name[..^".disabled".Length];
 
         var destination = UniquePath(Path.Combine(targetDirectory, name));
-        File.Move(sourcePath, destination);
+        if (item.IsDirectory) Directory.Move(item.FilePath, destination);
+        else File.Move(item.FilePath, destination);
         return destination;
     }
 
-    /// <summary>目标重名时依次加 (1)、(2)…，不覆盖已有文件。</summary>
+    private static bool EntryExists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    /// <summary>目标重名时依次加 (1)、(2)…，不覆盖已有文件或文件夹。</summary>
     private static string UniquePath(string path)
     {
-        if (!File.Exists(path)) return path;
+        if (!EntryExists(path)) return path;
 
         var directory = Path.GetDirectoryName(path) ?? string.Empty;
         var name = Path.GetFileNameWithoutExtension(path);
@@ -320,7 +414,7 @@ public partial class MainViewModel
         for (var index = 1; ; index++)
         {
             var candidate = Path.Combine(directory, $"{name} ({index}){extension}");
-            if (!File.Exists(candidate)) return candidate;
+            if (!EntryExists(candidate)) return candidate;
         }
     }
 

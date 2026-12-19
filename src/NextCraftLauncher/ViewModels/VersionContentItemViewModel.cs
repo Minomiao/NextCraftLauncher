@@ -4,7 +4,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace NextCraftLauncher.ViewModels;
 
-/// <summary>版本设置页里的一项本地内容：Mod 或材质包。</summary>
+/// <summary>版本设置页里本地内容的类型，决定启用 / 禁用时在哪个目录之间移动。</summary>
+public enum VersionContentKind
+{
+    Mod,
+    ResourcePack,
+    ShaderPack,
+}
+
+/// <summary>版本设置页里的一项本地内容：Mod、材质包或光影。</summary>
 public sealed partial class VersionContentItemViewModel : ObservableObject
 {
     [ObservableProperty] private string _name;
@@ -13,13 +21,20 @@ public sealed partial class VersionContentItemViewModel : ObservableObject
     [ObservableProperty] private bool _isIncompatible;
     [ObservableProperty] private string _filePath;
 
-    private VersionContentItemViewModel(string name, string detail, bool isDisabled, string filePath)
+    private VersionContentItemViewModel(
+        string name, string detail, bool isDisabled, string filePath, VersionContentKind kind, bool isDirectory)
     {
         _name = name;
         _detail = detail;
         _isDisabled = isDisabled;
         _filePath = filePath;
+        Kind = kind;
+        IsDirectory = isDirectory;
     }
+
+    public VersionContentKind Kind { get; }
+
+    public bool IsDirectory { get; }
 
     /// <summary>行内动作的文字：已禁用的项显示「启用」。</summary>
     public string ToggleLabel => IsDisabled ? "启用" : "禁用";
@@ -29,10 +44,17 @@ public sealed partial class VersionContentItemViewModel : ObservableObject
     /// <summary>启用 / 禁用移动文件后就地更新这一项，不重建列表。</summary>
     public void ApplyMove(string filePath, bool disabled)
     {
-        var file = new FileInfo(filePath);
-
         FilePath = filePath;
         IsDisabled = disabled;
+
+        if (IsDirectory)
+        {
+            Name = Path.GetFileName(filePath);
+            Detail = DirectoryDetail(disabled);
+            return;
+        }
+
+        var file = new FileInfo(filePath);
         Name = StripDisabledSuffix(file.Name);
         Detail = DetailFor(file.Length, disabled);
     }
@@ -44,17 +66,31 @@ public sealed partial class VersionContentItemViewModel : ObservableObject
             StripDisabledSuffix(file.Name),
             DetailFor(file.Length, disabled),
             disabled,
-            path);
+            path,
+            VersionContentKind.Mod,
+            isDirectory: false);
     }
 
-    public static VersionContentItemViewModel ForResourcePack(FileSystemInfo entry)
+    public static VersionContentItemViewModel ForPack(FileSystemInfo entry, VersionContentKind kind, bool disabled)
     {
         if (entry is DirectoryInfo)
-            return new VersionContentItemViewModel(entry.Name, "文件夹", false, entry.FullName);
+            return new VersionContentItemViewModel(
+                entry.Name,
+                DirectoryDetail(disabled),
+                disabled,
+                entry.FullName,
+                kind,
+                isDirectory: true);
 
         var file = (FileInfo)entry;
-        var (name, disabled) = SplitDisabled(file.Name);
-        return new VersionContentItemViewModel(name, DetailFor(file.Length, disabled), disabled, file.FullName);
+        var (name, _) = SplitDisabled(file.Name);
+        return new VersionContentItemViewModel(
+            name,
+            DetailFor(file.Length, disabled),
+            disabled,
+            file.FullName,
+            kind,
+            isDirectory: false);
     }
 
     /// <summary>把 <c>.disabled</c> 后缀去掉，显示真正的文件名。</summary>
@@ -67,6 +103,9 @@ public sealed partial class VersionContentItemViewModel : ObservableObject
     }
 
     private static string StripDisabledSuffix(string fileName) => SplitDisabled(fileName).Name;
+
+    private static string DirectoryDetail(bool disabled)
+        => disabled ? "已禁用 · 文件夹" : "文件夹";
 
     private static string DetailFor(long bytes, bool disabled)
         => disabled ? $"已禁用 · {FormatSize(bytes)}" : FormatSize(bytes);

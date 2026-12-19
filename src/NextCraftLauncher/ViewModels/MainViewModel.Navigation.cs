@@ -382,6 +382,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void ShowVersionShaders()
+    {
+        CurrentVersionSettingsSection = VersionSettingsSection.Shaders;
+        if (VersionSettingsVersion is { } version) _ = LoadVersionContentAsync(version);
+    }
+
+    [RelayCommand]
     private void ShowVersionExport() => CurrentVersionSettingsSection = VersionSettingsSection.Export;
 
     [RelayCommand]

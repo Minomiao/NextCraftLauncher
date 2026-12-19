@@ -6,5 +6,6 @@ public enum VersionSettingsSection
     Settings,
     Mods,
     ResourcePacks,
+    Shaders,
     Export,
 }

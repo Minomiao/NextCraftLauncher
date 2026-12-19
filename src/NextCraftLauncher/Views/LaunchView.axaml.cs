@@ -162,6 +162,7 @@ public partial class LaunchView : UserControl
             _viewModel.Versions.CollectionChanged -= OnVersionsChanged;
             _viewModel.VersionMods.CollectionChanged -= OnVersionModsChanged;
             _viewModel.VersionResourcePacks.CollectionChanged -= OnVersionResourcePacksChanged;
+            _viewModel.VersionShaders.CollectionChanged -= OnVersionShadersChanged;
             _viewModel.LaunchScriptSavePicker = null;
         }
 
@@ -174,6 +175,7 @@ public partial class LaunchView : UserControl
             _viewModel.Versions.CollectionChanged += OnVersionsChanged;
             _viewModel.VersionMods.CollectionChanged += OnVersionModsChanged;
             _viewModel.VersionResourcePacks.CollectionChanged += OnVersionResourcePacksChanged;
+            _viewModel.VersionShaders.CollectionChanged += OnVersionShadersChanged;
             _viewModel.LaunchScriptSavePicker = PickLaunchScriptPathAsync;
             SnapAccountPill(animate: false);
         }
@@ -381,6 +383,21 @@ public partial class LaunchView : UserControl
             })
         {
             PlayContentEnter(VersionResourcePacksList);
+        }
+    }
+
+    /// <summary>光影列表换数据后，已实现的行按顺序进场。</summary>
+    private void OnVersionShadersChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_viewModel is
+            {
+                IsLaunchPageSelected: true,
+                IsVersionsSectionSelected: true,
+                IsVersionDetailOpen: true,
+                IsVersionShadersSelected: true,
+            })
+        {
+            PlayContentEnter(VersionShadersList);
         }
     }
 

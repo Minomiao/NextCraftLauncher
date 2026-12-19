@@ -482,7 +482,7 @@
 
                             <Grid RowDefinitions="Auto,Auto" RowSpacing="8"
                                   Margin="0,0,16,0">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                     <TextBox Classes="toolbar"
                                              Text="{Binding ModSearchText}"
                                              PlaceholderText="{Binding ModSearchPlaceholder}"
@@ -492,6 +492,11 @@
                                             Content="搜索"
                                             Command="{Binding SearchModsCommand}"
                                             IsEnabled="{Binding !IsModsLoading}" />
+                                    <Button Grid.Column="2"
+                                            Classes="toolbar"
+                                            Content="导入整合包"
+                                            IsVisible="{Binding IsModpackPage}"
+                                            Command="{Binding ImportModpackCommand}" />
                                 </Grid>
 
                                 <Grid Grid.Row="1"

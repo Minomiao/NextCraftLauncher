@@ -878,6 +878,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsModSearchLoaderVisible => CurrentContentType is ModProjectType.Mod or ModProjectType.Modpack;
 
+    public bool IsModpackPage => CurrentContentType == ModProjectType.Modpack;
+
     public string ModSearchPlaceholder => CurrentContentType switch
     {
         ModProjectType.ResourcePack => "搜索材质包…",
@@ -1136,6 +1138,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDownloadModpacksSelected));
         OnPropertyChanged(nameof(IsDownloadContentSelected));
         OnPropertyChanged(nameof(IsModSearchLoaderVisible));
+        OnPropertyChanged(nameof(IsModpackPage));
         OnPropertyChanged(nameof(ModSearchPlaceholder));
         OnPropertyChanged(nameof(IsDownloadJavaSelected));
         OnPropertyChanged(nameof(IsDownloadRunningSelected));

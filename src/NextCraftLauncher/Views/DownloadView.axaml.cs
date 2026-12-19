@@ -42,6 +42,7 @@ public partial class DownloadView : UserControl
         if (DataContext is MainViewModel viewModel)
         {
             viewModel.ModSaveFilePicker = PickModSavePathAsync;
+            viewModel.ModpackFilePicker = PickModpackFileAsync;
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
             viewModel.ModProjects.CollectionChanged += OnModProjectsChanged;
             _viewModel = viewModel;
@@ -226,6 +227,31 @@ public partial class DownloadView : UserControl
 
         viewModel.SearchModsCommand.Execute(null);
         e.Handled = true;
+    }
+
+    /// <summary>选择本地整合包文件（.mrpack 或自带内容的 CurseForge .zip）。</summary>
+    private async Task<string?> PickModpackFileAsync()
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null) return null;
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "选择整合包",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("整合包")
+                {
+                    Patterns = new[] { "*.mrpack", "*.zip" },
+                },
+            },
+        });
+
+        if (files.Count == 0) return null;
+
+        var path = files[0].Path.LocalPath;
+        return string.IsNullOrEmpty(path) ? null : path;
     }
 
     private async Task<string?> PickModSavePathAsync(string fileName, string defaultDirectory)

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
 using NextCraftLauncher.Core.Java;
 using NextCraftLauncher.Core.Logging;
 using NextCraftLauncher.Core.Minecraft;
@@ -23,68 +24,133 @@ public partial class MainViewModel
     private long _modpackLastTicks;
     private long _modpackLastBytes;
 
+    /// <summary>由视图提供：选择本地整合包文件，返回路径；取消返回 null。</summary>
+    public Func<Task<string?>>? ModpackFilePicker { get; set; }
+
     /// <summary>
-    /// 安装整合包：下载并解析 .mrpack，按包内声明的版本 / 加载器造一个隔离的新版本，
-    /// 再把包内文件和 overrides 铺进去。
+    /// 安装整合包（在线版本）：下载 .mrpack，解析索引后走公共安装流程。
     /// </summary>
-    private async Task InstallModpackAsync(ModVersionItemViewModel item)
+    private Task InstallModpackAsync(ModVersionItemViewModel item)
     {
-        if (IsBusy || IsLaunching) return;
+        if (IsBusy || IsLaunching) return Task.CompletedTask;
 
         var version = item.Version;
         var projectName = SelectedModProject?.Project.Name ?? item.Title;
         var desiredName = UniqueVersionName(ModpackBaseName(item));
 
-        var task = TryCreateTask(desiredName, DownloadTaskKind.Version, $"modpack:{version.Platform}:{version.Id}");
+        return StartModpackInstallAsync(
+            desiredName,
+            projectName,
+            $"modpack:{version.Platform}:{version.Id}",
+            async task =>
+            {
+                var packPath = ModpackCachePath(version);
+                task.StatusText = "正在下载整合包…";
+
+                var packProgress = new Progress<DownloadProgress>(report =>
+                {
+                    if (report.Percent is double percent)
+                        task.StatusText = $"正在下载整合包 {percent:0}%";
+
+                    if (report.BytesReceived > 0)
+                        task.FeedSpeed(report.BytesReceived);
+
+                    NotifyDownloadStats();
+                });
+
+                await Task.Run(
+                    () => DownloadClient.Shared.DownloadFileAsync(
+                        version.DownloadUrls,
+                        packPath,
+                        version.Sha1,
+                        version.Size > 0 ? version.Size : null,
+                        packProgress,
+                        task.Token,
+                        DownloadTuningPresets.Content),
+                    task.Token);
+
+                var index = await Task.Run(() => ModpackIndexReader.Read(packPath), task.Token);
+                return (packPath, index);
+            });
+    }
+
+    /// <summary>
+    /// 导入本地整合包：读取索引并校验后，按同样的流程安装成一个新版本。
+    /// 不支持的格式或加载器在开始前用弹窗提示。
+    /// </summary>
+    [RelayCommand]
+    private async Task ImportModpackAsync()
+    {
+        if (IsBusy || IsLaunching) return;
+        if (ModpackFilePicker is null) return;
+
+        var path = await ModpackFilePicker();
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        ModpackIndex index;
+        try
+        {
+            index = await Task.Run(() => ModpackIndexReader.Read(path));
+        }
+        catch (Exception exception)
+        {
+            LauncherLog.Warn($"读取整合包失败：{path}（{exception.Message}）");
+            ShowNotice("无法导入", exception.Message);
+            return;
+        }
+
+        if (!IsSupportedModpackLoader(index.Loader, out var loaderError))
+        {
+            ShowNotice("无法导入", loaderError!);
+            return;
+        }
+
+        var label = string.IsNullOrWhiteSpace(index.Name)
+            ? Path.GetFileNameWithoutExtension(path)
+            : index.Name.Trim();
+        var desiredName = UniqueVersionName(LocalModpackName(index, path));
+
+        await StartModpackInstallAsync(
+            desiredName,
+            label,
+            $"modpack:local:{path}",
+            _ => Task.FromResult((path, index)));
+    }
+
+    /// <summary>在线安装与本地导入共用的流程：读索引之后的全部阶段。</summary>
+    private async Task StartModpackInstallAsync(
+        string desiredName,
+        string label,
+        string taskKey,
+        Func<DownloadTaskViewModel, Task<(string PackPath, ModpackIndex Index)>> acquirePack)
+    {
+        var task = TryCreateTask(desiredName, DownloadTaskKind.Version, taskKey);
         if (task is null) return;
 
         AddModpackSteps(task);
         _modpackStage = ModpackInstallStage.ReadingIndex;
         _modpackLastBytes = 0;
         ApplyModpackStage(task, ModpackInstallStage.ReadingIndex);
-        task.StatusText = "正在下载整合包…";
+        task.StatusText = "正在读取整合包…";
 
         CurrentPage = AppPage.Download;
         EnterTaskSection(leaveVersionDetail: true);
-        Status = $"正在安装整合包：{projectName}";
-        LauncherLog.Info($"开始安装整合包 {projectName} {version.VersionNumber} → {desiredName}");
+        Status = $"正在安装整合包：{label}";
+        LauncherLog.Info($"开始安装整合包 {label} → {desiredName}");
 
         var versionDirectory = Path.Combine(MinecraftDirectory, "versions", desiredName);
         var directoryExisted = Directory.Exists(versionDirectory);
 
         try
         {
-            var packPath = ModpackCachePath(version);
-            var packProgress = new Progress<DownloadProgress>(report =>
-            {
-                if (report.Percent is double percent)
-                    task.StatusText = $"正在下载整合包 {percent:0}%";
+            var (packPath, index) = await acquirePack(task);
 
-                if (report.BytesReceived > 0)
-                    task.FeedSpeed(report.BytesReceived);
-
-                NotifyDownloadStats();
-            });
-
-            await Task.Run(
-                () => DownloadClient.Shared.DownloadFileAsync(
-                    version.DownloadUrls,
-                    packPath,
-                    version.Sha1,
-                    version.Size > 0 ? version.Size : null,
-                    packProgress,
-                    task.Token,
-                    DownloadTuningPresets.Content),
-                task.Token);
-
-            var index = await Task.Run(() => ModpackIndexReader.Read(packPath), task.Token);
-
-            // 整合包本体下完，重新计量后面的阶段。
+            // 整合包本体就绪，重新计量后面的阶段。
             task.ResetSpeed();
             _modpackLastBytes = 0;
 
-            if (index.Loader is { } loader && loader is not ("fabric" or "forge" or "neoforge"))
-                throw new InvalidOperationException($"该整合包需要 {loader}，暂不支持安装。");
+            if (!IsSupportedModpackLoader(index.Loader, out var loaderError))
+                throw new InvalidOperationException(loaderError);
 
             var entry = await ResolveVanillaEntryAsync(index.MinecraftVersion, task.Token);
             if (entry is null)
@@ -156,7 +222,7 @@ public partial class MainViewModel
 
             task.Percent = 100;
             FinishTask(task, DownloadTaskState.Completed, "整合包安装完成");
-            Status = $"{projectName} 安装完成";
+            Status = $"{label} 安装完成";
             LauncherLog.Info($"整合包安装完成 → {result.VersionId}");
         }
         catch (OperationCanceledException)
@@ -166,11 +232,33 @@ public partial class MainViewModel
         }
         catch (Exception exception)
         {
-            LauncherLog.Error($"安装整合包失败：{projectName}", exception);
+            LauncherLog.Error($"安装整合包失败：{label}", exception);
             ShowDownloadError("安装整合包", exception);
             FinishTask(task, DownloadTaskState.Failed, "安装失败");
             if (!directoryExisted) TryDeleteDirectory(versionDirectory);
         }
+    }
+
+    /// <summary>加载器支持校验：目前只支持 Fabric / Forge / NeoForge。</summary>
+    private static bool IsSupportedModpackLoader(string? loader, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(loader)) return true;
+
+        if (loader is "fabric" or "forge" or "neoforge") return true;
+
+        error = $"该整合包需要 {loader} 加载器，暂不支持安装（目前支持 Fabric / Forge / NeoForge）。";
+        return false;
+    }
+
+    /// <summary>本地整合包默认版本名：包名 + 版本号，为空时退回文件名。</summary>
+    private static string LocalModpackName(ModpackIndex index, string path)
+    {
+        var name = index.Name?.Trim() ?? string.Empty;
+        var version = index.VersionId?.Trim() ?? string.Empty;
+
+        if (name.Length == 0) name = Path.GetFileNameWithoutExtension(path);
+        return version.Length == 0 ? name : $"{name} {version}";
     }
 
     /// <summary>整合包版本名：项目名 + 包版本号；不会与已有目录重名。</summary>

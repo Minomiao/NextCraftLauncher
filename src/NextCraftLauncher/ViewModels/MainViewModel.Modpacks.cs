@@ -35,8 +35,12 @@ public partial class MainViewModel
         if (IsBusy || IsLaunching) return Task.CompletedTask;
 
         var version = item.Version;
-        var projectName = SelectedModProject?.Project.Name ?? item.Title;
+        var project = SelectedModProject?.Project;
+        var projectName = project?.Name ?? item.Title;
         var desiredName = UniqueVersionName(ModpackBaseName(item));
+        var iconSource = project is null
+            ? ((ModPlatform Platform, string ProjectId, string? IconUrl)?)null
+            : (project.Platform, project.Id, project.IconUrl);
 
         return StartModpackInstallAsync(
             desiredName,
@@ -71,7 +75,8 @@ public partial class MainViewModel
 
                 var index = await Task.Run(() => ModpackIndexReader.Read(packPath), task.Token);
                 return (packPath, index);
-            });
+            },
+            iconSource);
     }
 
     /// <summary>
@@ -122,7 +127,8 @@ public partial class MainViewModel
         string desiredName,
         string label,
         string taskKey,
-        Func<DownloadTaskViewModel, Task<(string PackPath, ModpackIndex Index)>> acquirePack)
+        Func<DownloadTaskViewModel, Task<(string PackPath, ModpackIndex Index)>> acquirePack,
+        (ModPlatform Platform, string ProjectId, string? IconUrl)? iconSource = null)
     {
         var task = TryCreateTask(desiredName, DownloadTaskKind.Version, taskKey);
         if (task is null) return;
@@ -214,6 +220,13 @@ public partial class MainViewModel
                     task.Token),
                 task.Token);
 
+            // 在线整合包用项目图标；包内自带图标时保留包里的。
+            if (iconSource is { IconUrl: { Length: > 0 } } source)
+            {
+                await ApplyRemoteModpackIconAsync(
+                    result.VersionDirectory, source.Platform, source.ProjectId, source.IconUrl!, task.Token);
+            }
+
             await RefreshCoreAsync(refreshJava: false);
 
             var local = Versions.FirstOrDefault(candidate =>
@@ -248,6 +261,48 @@ public partial class MainViewModel
         if (loader is "fabric" or "forge" or "neoforge") return true;
 
         error = $"该整合包需要 {loader} 加载器，暂不支持安装（目前支持 Fabric / Forge / NeoForge）。";
+        return false;
+    }
+
+    /// <summary>在线整合包：把项目图标复制到版本的 NCL/icon.*，包内已有图标时不覆盖。</summary>
+    private static async Task ApplyRemoteModpackIconAsync(
+        string versionDirectory,
+        ModPlatform platform,
+        string projectId,
+        string iconUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var ncl = Path.Combine(versionDirectory, "NCL");
+            if (HasCustomIconFile(ncl)) return;
+
+            var cached = await ModIconCache.EnsureAsync(
+                ModIconCache.MakeKey(platform, projectId), iconUrl, cancellationToken);
+            if (string.IsNullOrWhiteSpace(cached) || !File.Exists(cached)) return;
+
+            Directory.CreateDirectory(ncl);
+            var extension = Path.GetExtension(cached);
+            if (string.IsNullOrEmpty(extension)) extension = ".png";
+            File.Copy(cached, Path.Combine(ncl, "icon" + extension), overwrite: true);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LauncherLog.Warn($"写入整合包图标失败：{exception.Message}");
+        }
+    }
+
+    private static bool HasCustomIconFile(string nclDirectory)
+    {
+        foreach (var name in new[] { "icon.png", "icon.jpg", "icon.jpeg", "icon.webp" })
+        {
+            if (File.Exists(Path.Combine(nclDirectory, name))) return true;
+        }
+
         return false;
     }
 

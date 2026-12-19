@@ -618,12 +618,18 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:VersionItemViewModel">
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="3,3">
-                                            <controls:BlockIcon Grid.Column="0"
-                                                                Width="28"
-                                                                Height="28"
-                                                                AlignToOutline="True"
-                                                                VerticalAlignment="Center"
-                                                                Block="{Binding IconName}" />
+                                            <Grid Grid.Column="0" Width="28" Height="28" VerticalAlignment="Center">
+                                                <controls:BlockIcon Width="28"
+                                                                    Height="28"
+                                                                    AlignToOutline="True"
+                                                                    Block="{Binding IconName}"
+                                                                    IsVisible="{Binding !HasCustomIcon}" />
+                                                <Image Width="28"
+                                                       Height="28"
+                                                       Source="{Binding CustomIcon}"
+                                                       IsVisible="{Binding HasCustomIcon}"
+                                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            </Grid>
 
                                             <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Id}"

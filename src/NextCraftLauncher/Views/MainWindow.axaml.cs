@@ -28,6 +28,9 @@ namespace NextCraftLauncher.Views;
 
 public partial class MainWindow : Window
 {
+    /// <summary>弹窗打开时背景的高斯模糊半径；别太强，淡一点更清爽。</summary>
+    private const double BackdropBlurRadius = 6;
+
     /// <summary>错误卡片打开时，背景模糊从无到有地出现。</summary>
     private static readonly Animation BackdropBlurAnimation = new()
     {
@@ -44,7 +47,7 @@ public partial class MainWindow : Window
             new KeyFrame
             {
                 Cue = new Cue(1d),
-                Setters = { new Setter(BlurEffect.RadiusProperty, 12d) },
+                Setters = { new Setter(BlurEffect.RadiusProperty, BackdropBlurRadius) },
             },
         },
     };
@@ -900,7 +903,7 @@ public partial class MainWindow : Window
         {
             if (ContentRoot.Effect is null)
             {
-                var effect = new BlurEffect { Radius = Motion.Reduced ? 12 : 0 };
+                var effect = new BlurEffect { Radius = Motion.Reduced ? BackdropBlurRadius : 0 };
                 ContentRoot.Effect = effect;
                 if (!Motion.Reduced) _ = BackdropBlurAnimation.RunAsync(effect);
             }

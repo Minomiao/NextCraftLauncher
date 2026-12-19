@@ -221,7 +221,7 @@ public partial class MainViewModel
             items.Add(item);
         }
 
-        items.Sort(CompareContent);
+        items.Sort((left, right) => NaturalStringComparer.Instance.Compare(left.Name, right.Name));
         return items;
     }
 
@@ -290,7 +290,6 @@ public partial class MainViewModel
 
         // 只更新这一项：重建列表会重推进场动画，也会丢掉当前选中行。
         item.ApplyMove(destination, disabled: !enable);
-        RepositionContent(item);
     }
 
     private string MoveMod(VersionItemViewModel version, string sourcePath, bool enable)
@@ -325,29 +324,6 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>启用的在前，禁用的在后；同一段内按名字自然排序。</summary>
-    private static int CompareContent(VersionContentItemViewModel left, VersionContentItemViewModel right)
-    {
-        if (left.IsDisabled != right.IsDisabled) return left.IsDisabled ? 1 : -1;
-        return NaturalStringComparer.Instance.Compare(left.Name, right.Name);
-    }
-
-    /// <summary>状态变化后用 Move 换到新位置：禁用项落到末尾，启用项回到名字顺序。</summary>
-    private void RepositionContent(VersionContentItemViewModel item)
-    {
-        var from = VersionMods.IndexOf(item);
-        if (from < 0) return;
-
-        var target = 0;
-        for (var index = 0; index < VersionMods.Count; index++)
-        {
-            if (index == from) continue;
-            if (CompareContent(VersionMods[index], item) > 0) break;
-            target++;
-        }
-
-        if (target != from) VersionMods.Move(from, target);
-    }
 
     private int IndexOfIcon(string? icon)
     {

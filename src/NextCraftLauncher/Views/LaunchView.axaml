@@ -875,6 +875,12 @@
                                                      Height="6"
                                                      Margin="0,0,8,0"
                                                      VerticalAlignment="Center"
+                                                     Fill="{DynamicResource MutedTextBrush}"
+                                                     IsVisible="{Binding IsDisabled}" />
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Margin="0,0,8,0"
+                                                     VerticalAlignment="Center"
                                                      Fill="{DynamicResource ErrorFillBrush}"
                                                      IsVisible="{Binding IsIncompatible}" />
                                             <StackPanel Grid.Column="1" Spacing="1">

@@ -482,7 +482,7 @@
                                                         Classes="rowAction"
                                                         ToolTip.Tip="删除离线账号"
                                                         Click="OnRemoveOfflineAccountClick">
-                                                    <controls:IconView Icon="close" IconSize="10" />
+                                                    <controls:IconView Icon="trash" IconSize="10" />
                                                 </Button>
                                             </Grid>
                                         </DataTemplate>
@@ -502,7 +502,7 @@
                                         VerticalAlignment="Center"
                                         ToolTip.Tip="展开离线账号列表"
                                         Click="OnOfflineAccountDropDownClick">
-                                    <controls:IconView Icon="chevron" Classes="dropdown" />
+                                    <controls:IconView Icon="chevron_down" Classes="dropdown" />
                                 </Button>
                             </Grid>
 

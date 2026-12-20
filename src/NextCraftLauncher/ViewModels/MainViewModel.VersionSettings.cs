@@ -421,6 +421,7 @@ public partial class MainViewModel
         var version = VersionSettingsVersion;
         if (version is null) return;
 
+        _addingOfflineAccount = false;
         _versionInputTarget = version;
         VersionInputTitle = "修改版本名";
         VersionInputValue = version.Id;
@@ -434,11 +435,18 @@ public partial class MainViewModel
         IsVersionInputDialogOpen = false;
         VersionInputError = null;
         _versionInputTarget = null;
+        _addingOfflineAccount = false;
     }
 
     [RelayCommand]
     private async Task ConfirmVersionInputAsync()
     {
+        if (_addingOfflineAccount)
+        {
+            ConfirmAddOfflineAccount();
+            return;
+        }
+
         var version = _versionInputTarget;
         if (version is null) return;
 
@@ -658,7 +666,7 @@ public partial class MainViewModel
 
             // 导出脚本不写入任何账号令牌：按离线模式生成。
             var options = new LaunchOptions(
-                PlayerName, MemoryMb, resolved.Isolation.IsIsolated, width, height, fullscreen);
+                SelectedOfflineAccount ?? string.Empty, MemoryMb, resolved.Isolation.IsIsolated, width, height, fullscreen);
             var plan = LaunchPlanBuilder.Build(resolved, java, options);
 
             var path = await LaunchScriptSavePicker($"{version.Id}.bat", resolved.VersionDirectory);

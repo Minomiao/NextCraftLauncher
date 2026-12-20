@@ -64,7 +64,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _selectedThemeModeIndex = (int)_settings.ThemeMode;
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
-        _playerName = _settings.PlayerName;
+        OfflineAccounts.ReplaceAll(_settings.OfflineAccounts);
+        _selectedOfflineAccount = _settings.SelectedOfflineAccount ?? OfflineAccounts.FirstOrDefault();
         _account = AccountStore.Load();
         _isMicrosoftAccount = string.Equals(_settings.AccountType, "microsoft", StringComparison.OrdinalIgnoreCase);
         ApplyAccount();
@@ -564,7 +565,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private VersionItemViewModel? _selectedVersion;
     [ObservableProperty] private GameFolderItemViewModel? _selectedGameFolder;
     [ObservableProperty] private JavaRuntime? _selectedJava;
-    [ObservableProperty] private string _playerName = string.Empty;
+    [ObservableProperty] private string? _selectedOfflineAccount;
     [ObservableProperty] private bool _isMicrosoftAccount;
     [ObservableProperty] private bool _hasMicrosoftAccount;
     [ObservableProperty] private string _accountDisplayName = "未登录";

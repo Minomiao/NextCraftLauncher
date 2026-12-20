@@ -415,11 +415,29 @@
                                     HorizontalAlignment="Center"
                                     Margin="0,4,0,6">
                             <!-- 宽度与启动按钮一致，高度为其 2/3，内容居中 -->
-                            <TextBox Classes="nameInput"
-                                     Width="240"
-                                     Height="32"
-                                     Text="{Binding PlayerName}"
-                                     IsVisible="{Binding IsOfflineAccount}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                  ColumnSpacing="6"
+                                  Width="240"
+                                  Height="32"
+                                  IsVisible="{Binding IsOfflineAccount}">
+                                <ComboBox Classes="toolbar"
+                                          ItemsSource="{Binding OfflineAccounts}"
+                                          SelectedItem="{Binding SelectedOfflineAccount}"
+                                          HorizontalAlignment="Stretch" />
+                                <Button Grid.Column="1"
+                                        Classes="toolbar soft"
+                                        Content="+"
+                                        Padding="8,0"
+                                        ToolTip.Tip="添加离线账号"
+                                        Command="{Binding OpenAddOfflineAccountCommand}" />
+                                <Button Grid.Column="2"
+                                        Classes="toolbar soft"
+                                        Content="−"
+                                        Padding="8,0"
+                                        ToolTip.Tip="移除当前离线账号"
+                                        Command="{Binding RemoveSelectedOfflineAccountCommand}"
+                                        IsEnabled="{Binding CanRemoveOfflineAccount}" />
+                            </Grid>
 
                             <StackPanel Orientation="Horizontal"
                                         Spacing="8"

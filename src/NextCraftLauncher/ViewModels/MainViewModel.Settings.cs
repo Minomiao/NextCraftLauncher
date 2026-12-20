@@ -154,11 +154,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
-    partial void OnPlayerNameChanged(string value)
-    {
-        _settings.PlayerName = value;
-        _settings.Save();
-    }
 
     partial void OnSelectedGameMirrorIndexChanged(int value)
     {

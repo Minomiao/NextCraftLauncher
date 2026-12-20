@@ -125,7 +125,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             var (width, height, fullscreen) = ResolveGameWindow();
 
-            var playerName = PlayerName;
+            var playerName = SelectedOfflineAccount ?? string.Empty;
             string? accessToken = null;
             string? uuid = null;
             string? xuid = null;

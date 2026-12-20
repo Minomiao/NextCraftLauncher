@@ -15,7 +15,12 @@ public sealed class AppSettings
     /// <summary>每个版本的显示图标覆盖（版本目录 → 图标名）。</summary>
     public Dictionary<string, string> VersionIcons { get; set; } = new();
     public string? JavaPath { get; set; }
-    public string PlayerName { get; set; } = DefaultPlayerNames.Create();
+
+    /// <summary>离线账号列表，至少保留一个。</summary>
+    public List<string> OfflineAccounts { get; set; } = new();
+
+    /// <summary>当前选中的离线账号。</summary>
+    public string? SelectedOfflineAccount { get; set; }
 
     /// <summary>上次使用的账号类型：<c>offline</c> 或 <c>microsoft</c>。</summary>
     public string AccountType { get; set; } = "offline";
@@ -154,15 +159,18 @@ public sealed class AppSettings
 
             var json = File.ReadAllText(SettingsFilePath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-            var previousName = settings.PlayerName;
+            var hadAccounts = settings.OfflineAccounts is { Count: > 0 };
+            var previousSelected = settings.SelectedOfflineAccount;
             settings.Normalize();
-            if (!string.Equals(previousName, settings.PlayerName, StringComparison.Ordinal))
+            if (!hadAccounts || !string.Equals(previousSelected, settings.SelectedOfflineAccount, StringComparison.Ordinal))
                 settings.Save();
             return settings;
         }
         catch (Exception)
         {
-            return new AppSettings();
+            var fallback = new AppSettings();
+            fallback.Normalize();
+            return fallback;
         }
     }
 
@@ -207,7 +215,20 @@ public sealed class AppSettings
 
         VersionIcons = NormalizeVersionMap(VersionIcons);
 
-        if (string.IsNullOrWhiteSpace(PlayerName)) PlayerName = DefaultPlayerNames.Create();
+        var accounts = new List<string>();
+        foreach (var account in OfflineAccounts ?? new List<string>())
+        {
+            var trimmed = account?.Trim();
+            if (string.IsNullOrEmpty(trimmed)) continue;
+            if (accounts.Any(item => string.Equals(item, trimmed, StringComparison.OrdinalIgnoreCase))) continue;
+            accounts.Add(trimmed);
+        }
+
+        if (accounts.Count == 0) accounts.Add(DefaultPlayerNames.Create());
+        OfflineAccounts = accounts;
+
+        SelectedOfflineAccount = accounts.FirstOrDefault(item =>
+            string.Equals(item, SelectedOfflineAccount, StringComparison.OrdinalIgnoreCase)) ?? accounts[0];
 
         ThemeAccent = NormalizeAccent(ThemeAccent);
     }

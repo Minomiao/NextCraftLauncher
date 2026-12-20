@@ -30,7 +30,86 @@ namespace NextCraftLauncher.ViewModels;
 
 public partial class MainViewModel : ObservableObject, IDisposable
 {
-    // ------------------------------------------------------------ 账号（正版登录）
+    // ------------------------------------------------------------ 账号（正版登录 / 离线账号列表）
+
+    private bool _addingOfflineAccount;
+
+    /// <summary>离线账号列表。</summary>
+    public RangeObservableCollection<string> OfflineAccounts { get; } = new();
+
+    public bool CanRemoveOfflineAccount =>
+        SelectedOfflineAccount is not null && OfflineAccounts.Count > 1;
+
+    partial void OnSelectedOfflineAccountChanged(string? value)
+    {
+        OnPropertyChanged(nameof(CanRemoveOfflineAccount));
+        if (value is null) return;
+
+        _settings.SelectedOfflineAccount = value;
+        _settings.Save();
+    }
+
+    [RelayCommand]
+    private void OpenAddOfflineAccount()
+    {
+        _addingOfflineAccount = true;
+        _versionInputTarget = null;
+        VersionInputTitle = "添加离线账号";
+        VersionInputValue = DefaultPlayerNames.Create();
+        VersionInputError = null;
+        IsVersionInputDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void RemoveSelectedOfflineAccount()
+    {
+        var name = SelectedOfflineAccount;
+        if (name is null || OfflineAccounts.Count <= 1) return;
+
+        var index = OfflineAccounts.IndexOf(name);
+        OfflineAccounts.Remove(name);
+        _settings.OfflineAccounts.RemoveAll(item =>
+            string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+
+        SelectedOfflineAccount = OfflineAccounts[Math.Min(Math.Max(index, 0), OfflineAccounts.Count - 1)];
+        _settings.Save();
+        OnPropertyChanged(nameof(CanRemoveOfflineAccount));
+        Status = $"已移除离线账号：{name}";
+    }
+
+    /// <summary>确认输入弹窗里的新离线账号；由 <see cref="ConfirmVersionInputAsync"/> 分发。</summary>
+    private void ConfirmAddOfflineAccount()
+    {
+        var name = VersionInputValue.Trim();
+        var error = ValidateOfflineAccountName(name);
+        if (error is not null)
+        {
+            VersionInputError = error;
+            return;
+        }
+
+        _settings.OfflineAccounts.Add(name);
+        OfflineAccounts.Add(name);
+        SelectedOfflineAccount = name;
+        _settings.Save();
+
+        _addingOfflineAccount = false;
+        IsVersionInputDialogOpen = false;
+        VersionInputError = null;
+        OnPropertyChanged(nameof(CanRemoveOfflineAccount));
+        Status = $"已添加离线账号：{name}";
+    }
+
+    private string? ValidateOfflineAccountName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "游戏名不能为空";
+        if (name.Length is < 3 or > 16) return "游戏名长度需为 3-16 位";
+        if (!name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
+            return "游戏名只能包含字母、数字和下划线";
+        if (OfflineAccounts.Any(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase)))
+            return "已存在同名离线账号";
+        return null;
+    }
 
     private void ApplyAccount()
     {
@@ -196,7 +275,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             !string.IsNullOrEmpty(_account.Uuid) &&
             _account.AccessTokenExpiresAt - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(5))
         {
-            return (_account.Name ?? PlayerName, _account.Uuid, _account.AccessToken, _account.Xuid);
+            return (_account.Name ?? SelectedOfflineAccount ?? string.Empty, _account.Uuid, _account.AccessToken, _account.Xuid);
         }
 
         if (string.IsNullOrWhiteSpace(_account.RefreshToken))

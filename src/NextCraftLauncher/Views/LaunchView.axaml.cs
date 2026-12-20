@@ -520,6 +520,10 @@ public partial class LaunchView : UserControl
             viewModel.SelectOfflineAccount(name);
     }
 
+    /// <summary>点离线账号输入框右侧的下拉图标按钮。</summary>
+    private void OnOfflineAccountDropDownClick(object? sender, RoutedEventArgs e)
+        => OfflineAccountCombo.IsDropDownOpen = !OfflineAccountCombo.IsDropDownOpen;
+
     /// <summary>点下拉列表行内的「删除」按钮。</summary>
     private void OnRemoveOfflineAccountClick(object? sender, RoutedEventArgs e)
     {

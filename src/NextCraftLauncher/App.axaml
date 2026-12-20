@@ -54,6 +54,15 @@
             <Setter Property="RenderTransform" Value="rotate(90deg)" />
         </Style>
 
+        <!-- 下拉箭头：右向图标常驻旋转 90° 变成向下 -->
+        <Style Selector="controls|IconView.dropdown">
+            <Setter Property="IconSize" Value="9" />
+            <Setter Property="StrokeThickness" Value="1.25" />
+            <Setter Property="Opacity" Value="{DynamicResource TextOpacityTertiary}" />
+            <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+
         <!-- 极细分割线，替代卡片边框 -->
         <Style Selector="Border.hline">
             <Setter Property="Height" Value="1" />

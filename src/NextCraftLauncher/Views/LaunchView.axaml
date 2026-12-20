@@ -325,6 +325,9 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
+        <Style Selector="ComboBox.nameInput /template/ Path#DropDownGlyph">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
         <Style Selector="ComboBoxItem:pointerover Button.rowAction">
             <Setter Property="Opacity" Value="1" />
         </Style>
@@ -477,8 +480,10 @@
                                                            TextTrimming="CharacterEllipsis" />
                                                 <Button Grid.Column="1"
                                                         Classes="rowAction"
-                                                        Content="删除"
-                                                        Click="OnRemoveOfflineAccountClick" />
+                                                        ToolTip.Tip="删除离线账号"
+                                                        Click="OnRemoveOfflineAccountClick">
+                                                    <controls:IconView Icon="close" IconSize="10" />
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
@@ -488,6 +493,17 @@
                                         VerticalAlignment="Bottom"
                                         Margin="0,0,0,1"
                                         IsHitTestVisible="False" />
+                                <Button Classes="icon"
+                                        Width="24"
+                                        Height="24"
+                                        Padding="0"
+                                        Margin="0,0,4,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="展开离线账号列表"
+                                        Click="OnOfflineAccountDropDownClick">
+                                    <controls:IconView Icon="chevron" Classes="dropdown" />
+                                </Button>
                             </Grid>
 
                             <StackPanel Orientation="Horizontal"

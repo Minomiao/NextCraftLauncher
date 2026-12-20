@@ -264,31 +264,57 @@
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
-        <!-- 游戏名输入框：只用一条下划线，不要整个框 -->
-        <Style Selector="TextBox.nameInput">
+        <!-- 离线账号下拉框：沿用原来只有一条下划线的居中样式 -->
+        <Style Selector="ComboBox.nameInput">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="CornerRadius" Value="0" />
             <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="15" />
-            <Setter Property="Padding" Value="0,0,0,2" />
-            <Setter Property="VerticalContentAlignment" Value="Bottom" />
-            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
         </Style>
-        <Style Selector="TextBox.nameInput /template/ Border#PART_BorderElement">
+        <Style Selector="ComboBox.nameInput /template/ Border#Background">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
-            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="TextBox.nameInput:pointerover /template/ Border#PART_BorderElement">
+        <Style Selector="ComboBox.nameInput /template/ Border#HighlightBackground">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="TextBox.nameInput:focus /template/ Border#PART_BorderElement">
+        <Style Selector="ComboBox.nameInput:pointerover /template/ Border#HighlightBackground">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox.nameInput:focus /template/ Border#HighlightBackground">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox.nameInput:pressed /template/ Border#HighlightBackground">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox.nameInput /template/ Path#DropDownGlyph">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Button.icon.accountAction">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.icon.accountAction:disabled">
+            <Setter Property="Opacity" Value="0.3" />
         </Style>
     </UserControl.Styles>
 
@@ -415,28 +441,34 @@
                                     HorizontalAlignment="Center"
                                     Margin="0,4,0,6">
                             <!-- 宽度与启动按钮一致，高度为其 2/3，内容居中 -->
-                            <Grid ColumnDefinitions="*,Auto,Auto"
-                                  ColumnSpacing="6"
-                                  Width="240"
+                            <Grid Width="240"
                                   Height="32"
                                   IsVisible="{Binding IsOfflineAccount}">
-                                <ComboBox Classes="toolbar"
+                                <ComboBox Classes="nameInput"
                                           ItemsSource="{Binding OfflineAccounts}"
                                           SelectedItem="{Binding SelectedOfflineAccount}"
-                                          HorizontalAlignment="Stretch" />
-                                <Button Grid.Column="1"
-                                        Classes="toolbar soft"
-                                        Content="+"
-                                        Padding="8,0"
-                                        ToolTip.Tip="添加离线账号"
-                                        Command="{Binding OpenAddOfflineAccountCommand}" />
-                                <Button Grid.Column="2"
-                                        Classes="toolbar soft"
-                                        Content="−"
-                                        Padding="8,0"
-                                        ToolTip.Tip="移除当前离线账号"
-                                        Command="{Binding RemoveSelectedOfflineAccountCommand}"
-                                        IsEnabled="{Binding CanRemoveOfflineAccount}" />
+                                          HorizontalAlignment="Stretch"
+                                          ToolTip.Tip="切换离线账号" />
+                                <Border BorderThickness="0,0,0,1"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,0,1"
+                                        IsHitTestVisible="False" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="2"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,4,0">
+                                    <Button Classes="icon accountAction"
+                                            Content="+"
+                                            ToolTip.Tip="添加离线账号"
+                                            Command="{Binding OpenAddOfflineAccountCommand}" />
+                                    <Button Classes="icon accountAction"
+                                            Content="−"
+                                            ToolTip.Tip="移除当前离线账号"
+                                            Command="{Binding RemoveSelectedOfflineAccountCommand}"
+                                            IsEnabled="{Binding CanRemoveOfflineAccount}" />
+                                </StackPanel>
                             </Grid>
 
                             <StackPanel Orientation="Horizontal"

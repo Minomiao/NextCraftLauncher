@@ -150,6 +150,9 @@ public partial class LaunchView : UserControl
 
         // 高亮只跟随选中项，不响应拖动；位置在布局完成与账号类型变化时同步。
         AccountSwitch.LayoutUpdated += (_, _) => SnapAccountPill(animate: false);
+
+        // 离线账号输入框禁止 Ctrl+A 全选。
+        OfflineAccountCombo.AddHandler(KeyDownEvent, OnOfflineAccountPreviewKeyDown, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -488,6 +491,16 @@ public partial class LaunchView : UserControl
         _pillAnimated = animate;
         AccountPill.Transitions = animate ? PillResize : null;
         _pillOffset.Transitions = animate ? PillSlide : null;
+    }
+
+    /// <summary>禁止在离线账号输入框里用 Ctrl+A / Cmd+A 全选。</summary>
+    private void OnOfflineAccountPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.A &&
+            (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        {
+            e.Handled = true;
+        }
     }
 
     /// <summary>离线账号输入框里按 Enter：提交当前游戏名（已有则选中，新名字则记入列表）。</summary>

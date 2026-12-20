@@ -459,7 +459,8 @@
                             <Grid Width="240"
                                   Height="32"
                                   IsVisible="{Binding IsOfflineAccount}">
-                                <ComboBox Classes="nameInput"
+                                <ComboBox x:Name="OfflineAccountCombo"
+                                          Classes="nameInput"
                                           IsEditable="True"
                                           ItemsSource="{Binding OfflineAccounts}"
                                           SelectedItem="{Binding SelectedOfflineAccount, Mode=OneWay}"

@@ -490,6 +490,30 @@ public partial class LaunchView : UserControl
         _pillOffset.Transitions = animate ? PillSlide : null;
     }
 
+    /// <summary>离线账号输入框里按 Enter：提交当前游戏名（已有则选中，新名字则记入列表）。</summary>
+    private void OnOfflineAccountKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        if (DataContext is not MainViewModel viewModel) return;
+
+        viewModel.CommitOfflineAccountInputCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>从下拉列表点选已有离线账号。</summary>
+    private void OnOfflineAccountSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: string name } && DataContext is MainViewModel viewModel)
+            viewModel.SelectOfflineAccount(name);
+    }
+
+    /// <summary>点下拉列表行内的「删除」按钮。</summary>
+    private void OnRemoveOfflineAccountClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: string name } && DataContext is MainViewModel viewModel)
+            viewModel.RemoveOfflineAccountCommand.Execute(name);
+    }
+
     /// <summary>把高亮贴到当前账号类型对应的按钮上。</summary>
     private void SnapAccountPill(bool animate)
     {

@@ -303,18 +303,33 @@
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="ComboBox.nameInput /template/ Path#DropDownGlyph">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector="Button.icon.accountAction">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="22" />
+        <Style Selector="ComboBox.nameInput /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
         </Style>
-        <Style Selector="Button.icon.accountAction:disabled">
-            <Setter Property="Opacity" Value="0.3" />
+        <Style Selector="ComboBox.nameInput /template/ TextBox#PART_EditableTextBox /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox.nameInput /template/ TextBox#PART_EditableTextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox.nameInput /template/ TextBox#PART_EditableTextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBoxItem:pointerover Button.rowAction">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="ComboBoxItem:selected Button.rowAction">
+            <Setter Property="Opacity" Value="1" />
         </Style>
     </UserControl.Styles>
 
@@ -445,30 +460,33 @@
                                   Height="32"
                                   IsVisible="{Binding IsOfflineAccount}">
                                 <ComboBox Classes="nameInput"
+                                          IsEditable="True"
                                           ItemsSource="{Binding OfflineAccounts}"
-                                          SelectedItem="{Binding SelectedOfflineAccount}"
+                                          SelectedItem="{Binding SelectedOfflineAccount, Mode=OneWay}"
+                                          Text="{Binding OfflineAccountInput, Mode=TwoWay}"
                                           HorizontalAlignment="Stretch"
-                                          ToolTip.Tip="切换离线账号" />
+                                          ToolTip.Tip="选择或输入离线账号，按 Enter 保存"
+                                          SelectionChanged="OnOfflineAccountSelectionChanged"
+                                          KeyDown="OnOfflineAccountKeyDown">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,1">
+                                                <TextBlock Text="{Binding}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <Button Grid.Column="1"
+                                                        Classes="rowAction"
+                                                        Content="删除"
+                                                        Click="OnRemoveOfflineAccountClick" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <Border BorderThickness="0,0,0,1"
                                         BorderBrush="{DynamicResource DividerBrush}"
                                         VerticalAlignment="Bottom"
                                         Margin="0,0,0,1"
                                         IsHitTestVisible="False" />
-                                <StackPanel Orientation="Horizontal"
-                                            Spacing="2"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Center"
-                                            Margin="0,0,4,0">
-                                    <Button Classes="icon accountAction"
-                                            Content="+"
-                                            ToolTip.Tip="添加离线账号"
-                                            Command="{Binding OpenAddOfflineAccountCommand}" />
-                                    <Button Classes="icon accountAction"
-                                            Content="−"
-                                            ToolTip.Tip="移除当前离线账号"
-                                            Command="{Binding RemoveSelectedOfflineAccountCommand}"
-                                            IsEnabled="{Binding CanRemoveOfflineAccount}" />
-                                </StackPanel>
                             </Grid>
 
                             <StackPanel Orientation="Horizontal"

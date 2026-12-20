@@ -66,6 +66,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
         OfflineAccounts.ReplaceAll(_settings.OfflineAccounts);
         _selectedOfflineAccount = _settings.SelectedOfflineAccount ?? OfflineAccounts.FirstOrDefault();
+        _offlineAccountInput = _selectedOfflineAccount ?? string.Empty;
         _account = AccountStore.Load();
         _isMicrosoftAccount = string.Equals(_settings.AccountType, "microsoft", StringComparison.OrdinalIgnoreCase);
         ApplyAccount();

@@ -421,7 +421,6 @@ public partial class MainViewModel
         var version = VersionSettingsVersion;
         if (version is null) return;
 
-        _addingOfflineAccount = false;
         _versionInputTarget = version;
         VersionInputTitle = "修改版本名";
         VersionInputValue = version.Id;
@@ -435,18 +434,11 @@ public partial class MainViewModel
         IsVersionInputDialogOpen = false;
         VersionInputError = null;
         _versionInputTarget = null;
-        _addingOfflineAccount = false;
     }
 
     [RelayCommand]
     private async Task ConfirmVersionInputAsync()
     {
-        if (_addingOfflineAccount)
-        {
-            ConfirmAddOfflineAccount();
-            return;
-        }
-
         var version = _versionInputTarget;
         if (version is null) return;
 

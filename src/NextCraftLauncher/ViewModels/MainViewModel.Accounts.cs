@@ -32,10 +32,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
 {
     // ------------------------------------------------------------ 账号（正版登录 / 离线账号列表）
 
-    private bool _addingOfflineAccount;
-
     /// <summary>离线账号列表。</summary>
     public RangeObservableCollection<string> OfflineAccounts { get; } = new();
+
+    /// <summary>输入框里正在编辑的游戏名；按 Enter 后才写入账号列表。</summary>
+    [ObservableProperty] private string _offlineAccountInput = string.Empty;
 
     public bool CanRemoveOfflineAccount =>
         SelectedOfflineAccount is not null && OfflineAccounts.Count > 1;
@@ -45,69 +46,92 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanRemoveOfflineAccount));
         if (value is null) return;
 
+        OfflineAccountInput = value;
         _settings.SelectedOfflineAccount = value;
         _settings.Save();
     }
 
-    [RelayCommand]
-    private void OpenAddOfflineAccount()
+    /// <summary>从下拉列表选中一个已有离线账号。</summary>
+    internal void SelectOfflineAccount(string name)
     {
-        _addingOfflineAccount = true;
-        _versionInputTarget = null;
-        VersionInputTitle = "添加离线账号";
-        VersionInputValue = DefaultPlayerNames.Create();
-        VersionInputError = null;
-        IsVersionInputDialogOpen = true;
-    }
-
-    [RelayCommand]
-    private void RemoveSelectedOfflineAccount()
-    {
-        var name = SelectedOfflineAccount;
-        if (name is null || OfflineAccounts.Count <= 1) return;
-
-        var index = OfflineAccounts.IndexOf(name);
-        OfflineAccounts.Remove(name);
-        _settings.OfflineAccounts.RemoveAll(item =>
+        var canonical = OfflineAccounts.FirstOrDefault(item =>
             string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+        if (canonical is null) return;
 
-        SelectedOfflineAccount = OfflineAccounts[Math.Min(Math.Max(index, 0), OfflineAccounts.Count - 1)];
-        _settings.Save();
-        OnPropertyChanged(nameof(CanRemoveOfflineAccount));
-        Status = $"已移除离线账号：{name}";
+        SelectedOfflineAccount = canonical;
+        OfflineAccountInput = canonical;
     }
 
-    /// <summary>确认输入弹窗里的新离线账号；由 <see cref="ConfirmVersionInputAsync"/> 分发。</summary>
-    private void ConfirmAddOfflineAccount()
+    /// <summary>
+    /// 按下 Enter：已有账号则选中它；新名字校验通过后自动记入离线账号列表并选中。
+    /// </summary>
+    [RelayCommand]
+    private void CommitOfflineAccountInput()
     {
-        var name = VersionInputValue.Trim();
+        var name = OfflineAccountInput.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            OfflineAccountInput = SelectedOfflineAccount ?? string.Empty;
+            return;
+        }
+
+        var existing = OfflineAccounts.FirstOrDefault(item =>
+            string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            SelectOfflineAccount(existing);
+            return;
+        }
+
         var error = ValidateOfflineAccountName(name);
         if (error is not null)
         {
-            VersionInputError = error;
+            ShowLaunchNotice(error, "离线账号无效");
             return;
         }
 
         _settings.OfflineAccounts.Add(name);
         OfflineAccounts.Add(name);
         SelectedOfflineAccount = name;
+        OfflineAccountInput = name;
         _settings.Save();
-
-        _addingOfflineAccount = false;
-        IsVersionInputDialogOpen = false;
-        VersionInputError = null;
         OnPropertyChanged(nameof(CanRemoveOfflineAccount));
         Status = $"已添加离线账号：{name}";
     }
 
-    private string? ValidateOfflineAccountName(string name)
+    [RelayCommand]
+    private void RemoveOfflineAccount(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || OfflineAccounts.Count <= 1) return;
+
+        var index = OfflineAccounts.IndexOf(name);
+        if (index < 0)
+        {
+            var canonical = OfflineAccounts.FirstOrDefault(item =>
+                string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+            if (canonical is null) return;
+            name = canonical;
+            index = OfflineAccounts.IndexOf(canonical);
+        }
+
+        OfflineAccounts.RemoveAt(index);
+        _settings.OfflineAccounts.RemoveAll(item =>
+            string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+
+        if (string.Equals(SelectedOfflineAccount, name, StringComparison.OrdinalIgnoreCase))
+            SelectedOfflineAccount = OfflineAccounts[Math.Min(index, OfflineAccounts.Count - 1)];
+
+        _settings.Save();
+        OnPropertyChanged(nameof(CanRemoveOfflineAccount));
+        Status = $"已移除离线账号：{name}";
+    }
+
+    private static string? ValidateOfflineAccountName(string name)
     {
         if (string.IsNullOrEmpty(name)) return "游戏名不能为空";
         if (name.Length is < 3 or > 16) return "游戏名长度需为 3-16 位";
         if (!name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
             return "游戏名只能包含字母、数字和下划线";
-        if (OfflineAccounts.Any(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase)))
-            return "已存在同名离线账号";
         return null;
     }
 

@@ -624,23 +624,6 @@
                         </Grid>
                     </StackPanel>
 
-                    <Border Classes="divider" Margin="0,22,0,0" />
-
-                    <StackPanel Spacing="12" Margin="0,18,0,0">
-                        <TextBlock Text="启动页" Classes="group" />
-
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                            <TextBlock Text="句子出现频率"
-                                       Classes="fieldLabel"
-                                       VerticalAlignment="Center" />
-                            <ComboBox Grid.Column="1"
-                                      Classes="toolbar"
-                                      Width="180"
-                                      ItemsSource="{Binding LaunchTipFrequencyOptions}"
-                                      SelectedIndex="{Binding SelectedLaunchTipFrequencyIndex}"
-                                      ToolTip.Tip="每次回到启动页时随机显示一句话的概率。" />
-                        </Grid>
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 

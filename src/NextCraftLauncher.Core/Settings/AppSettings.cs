@@ -84,10 +84,6 @@ public sealed class AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public LaunchPageStyle LaunchPageStyle { get; set; } = LaunchPageStyle.Simple;
 
-    /// <summary>启动页随机句子每次进入启动页时出现的频率。</summary>
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public LaunchTipFrequency LaunchTipFrequency { get; set; } = LaunchTipFrequency.Always;
-
     /// <summary>Forge 版本列表的获取源（仅影响显示，默认自动）。</summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public DownloadMirror ForgeMirror { get; set; } = DownloadMirror.Automatic;
@@ -233,9 +229,6 @@ public sealed class AppSettings
 
         SelectedOfflineAccount = accounts.FirstOrDefault(item =>
             string.Equals(item, SelectedOfflineAccount, StringComparison.OrdinalIgnoreCase)) ?? accounts[0];
-
-        if (!Enum.IsDefined(typeof(LaunchTipFrequency), LaunchTipFrequency))
-            LaunchTipFrequency = LaunchTipFrequency.Always;
 
         ThemeAccent = NormalizeAccent(ThemeAccent);
     }

@@ -61,6 +61,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _showAccountSwitch = _settings.ShowAccountSwitch;
         _showLaunchDecorations = _settings.ShowLaunchDecorations;
         _selectedLaunchPageStyleIndex = (int)_settings.LaunchPageStyle;
+        _selectedLaunchTipFrequencyIndex = (int)_settings.LaunchTipFrequency;
         _selectedThemeModeIndex = (int)_settings.ThemeMode;
         _minecraftDirectory = _settings.MinecraftDirectory;
         ModCatalog.CurseForgeApiKey = _settings.CurseForgeApiKey;
@@ -123,6 +124,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         };
 
         LoadAccentOptions();
+        RefreshLaunchTip();
     }
 
     /// <summary>主题可选颜色（外观页）。</summary>

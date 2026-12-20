@@ -208,6 +208,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         IsVersionDetailOpen = false;
         CurrentLaunchSection = LaunchSection.Start;
+        RefreshLaunchTip();
     }
 
     [RelayCommand]

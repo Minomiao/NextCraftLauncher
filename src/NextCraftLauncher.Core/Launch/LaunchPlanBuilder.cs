@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using NextCraftLauncher.Core.Java;
 using NextCraftLauncher.Core.Minecraft;
-using NextCraftLauncher.Core.Settings;
 
 namespace NextCraftLauncher.Core.Launch;
 
@@ -48,9 +47,9 @@ public static class LaunchPlanBuilder
         ExtractLegacyNatives(version.NativeLibraries, version.NativesDirectory);
 
         var environment = LaunchEnvironment.Current;
-        var username = string.IsNullOrWhiteSpace(options.PlayerName)
-            ? DefaultPlayerNames.Create()
-            : options.PlayerName.Trim();
+        var username = options.PlayerName.Trim();
+        if (username.Length == 0)
+            throw new InvalidOperationException("缺少玩家名。");
 
         // 正版账号使用登录得到的令牌与 UUID；否则退回离线账号。
         var online = !string.IsNullOrWhiteSpace(options.AccessToken);

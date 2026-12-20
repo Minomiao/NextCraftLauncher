@@ -125,6 +125,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             var (width, height, fullscreen) = ResolveGameWindow();
 
+            if (!IsMicrosoftAccount && string.IsNullOrWhiteSpace(OfflineAccountInput) &&
+                SelectedOfflineAccount is { Length: > 0 } lastOfflineName)
+            {
+                OfflineAccountInput = lastOfflineName;
+            }
+
             var playerName = SelectedOfflineAccount ?? string.Empty;
             string? accessToken = null;
             string? uuid = null;

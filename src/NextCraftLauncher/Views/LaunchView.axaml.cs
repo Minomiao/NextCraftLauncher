@@ -151,8 +151,10 @@ public partial class LaunchView : UserControl
         // 高亮只跟随选中项，不响应拖动；位置在布局完成与账号类型变化时同步。
         AccountSwitch.LayoutUpdated += (_, _) => SnapAccountPill(animate: false);
 
-        // 离线账号输入框禁止 Ctrl+A 全选。
+        // 离线账号输入框禁止任何文字选择（键盘 / 鼠标）。
         OfflineAccountCombo.AddHandler(KeyDownEvent, OnOfflineAccountPreviewKeyDown, RoutingStrategies.Tunnel);
+        OfflineAccountCombo.AddHandler(PointerPressedEvent, OnOfflineAccountPreviewPointerPressed, RoutingStrategies.Tunnel);
+        OfflineAccountCombo.AddHandler(PointerMovedEvent, OnOfflineAccountPreviewPointerMoved, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -493,24 +495,53 @@ public partial class LaunchView : UserControl
         _pillOffset.Transitions = animate ? PillSlide : null;
     }
 
-    /// <summary>禁止在离线账号输入框里用 Ctrl+A / Cmd+A 全选。</summary>
+    /// <summary>禁止在离线账号输入框里选择文字：全选与 Shift + 方向键扩展选区。</summary>
     private void OnOfflineAccountPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.A &&
             (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
             e.Handled = true;
+            return;
         }
-    }
 
-    /// <summary>离线账号输入框里按 Enter：提交当前游戏名（已有则选中，新名字则记入列表）。</summary>
-    private void OnOfflineAccountKeyDown(object? sender, KeyEventArgs e)
-    {
+        if ((e.KeyModifiers & KeyModifiers.Shift) != 0 &&
+            e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End
+                or Key.PageUp or Key.PageDown)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // 离线账号输入框里按 Enter：提交当前游戏名（已有则选中，新名字则记入列表）。
         if (e.Key != Key.Enter) return;
         if (DataContext is not MainViewModel viewModel) return;
 
         viewModel.CommitOfflineAccountInputCommand.Execute(null);
         e.Handled = true;
+    }
+
+    /// <summary>禁止双击选词、Shift + 点击扩展选区。</summary>
+    private void OnOfflineAccountPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(OfflineAccountCombo).Properties.IsLeftButtonPressed) return;
+
+        if (e.ClickCount > 1 || (e.KeyModifiers & KeyModifiers.Shift) != 0)
+            e.Handled = true;
+    }
+
+    /// <summary>禁止按住左键拖动形成文字选择。</summary>
+    private void OnOfflineAccountPreviewPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (e.GetCurrentPoint(OfflineAccountCombo).Properties.IsLeftButtonPressed)
+            e.Handled = true;
+    }
+
+    /// <summary>名字框失焦仍为空时，自动填回最近使用的离线账号。</summary>
+    private void OnOfflineAccountLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel && string.IsNullOrWhiteSpace(viewModel.OfflineAccountInput))
+            viewModel.CommitOfflineAccountInputCommand.Execute(null);
     }
 
     /// <summary>从下拉列表点选已有离线账号。</summary>

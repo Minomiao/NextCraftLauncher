@@ -163,8 +163,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             GameLaunchProgress = 45;
             LauncherLog.Info($"启动游戏：{_resolved.Id}（Java {SelectedJava.MajorVersion}）");
 
-            // 游戏输出直接在当前线程写入日志，不占用 UI 线程。
-            var gameLog = new InlineProgress<string>(LauncherLog.Game);
+            // 游戏输出直接在当前线程写入日志，不占用 UI 线程；
+            // 同时用常见启动日志兜底判断游戏窗口已出现。
+            var gameLog = new InlineProgress<string>(line =>
+            {
+                LauncherLog.Game(line);
+                if (IsGameWindowLogLine(line))
+                    Dispatcher.UIThread.Post(() => _ = FinishGameStartingAsync(runId));
+            });
             var visibility = _settings.LauncherVisibility;
 
             var exitCode = await GameLauncher.RunAsync(
@@ -177,7 +183,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     GameLaunchProgress = 70;
                     GameStarted?.Invoke(this, visibility);
                 },
-                () => Dispatcher.UIThread.Post(() => MarkGameWindowShown(runId)),
+                () => Dispatcher.UIThread.Post(() => _ = FinishGameStartingAsync(runId)),
                 _lifetime.Token);
 
             Status = exitCode == 0 ? "游戏已退出" : $"游戏异常退出（代码 {exitCode}）";
@@ -204,12 +210,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void MarkGameWindowShown(int runId)
+    private static bool IsGameWindowLogLine(string line) =>
+        line.Contains("Backend library:", StringComparison.Ordinal) ||
+        line.Contains("LWJGL Version:", StringComparison.Ordinal) ||
+        line.Contains("Created:", StringComparison.Ordinal) ||
+        line.Contains("Sound engine started", StringComparison.Ordinal);
+
+    /// <summary>游戏窗口出现后先把进度补到 100%，等过渡走完再收起进度条。</summary>
+    private async Task FinishGameStartingAsync(int runId)
     {
-        if (runId != _launchRunId || !IsGameStarting) return;
+        if (runId != _launchRunId || !IsGameStarting || GameLaunchProgress >= 100) return;
 
         GameLaunchProgress = 100;
-        IsGameStarting = false;
+
+        try
+        {
+            await Task.Delay(550, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (runId == _launchRunId && IsGameStarting) IsGameStarting = false;
     }
 
     public async Task SetPreferredJavaAsync(string javaPath)

@@ -56,6 +56,10 @@ public partial class MessageCard : UserControl
     public static readonly StyledProperty<string> CloseTextProperty =
         AvaloniaProperty.Register<MessageCard, string>(nameof(CloseText), "确定");
 
+    /// <summary>详情按钮（默认打开 log 文件）的文字；崩溃时可以是「打开崩溃报告」。</summary>
+    public static readonly StyledProperty<string> LogTextProperty =
+        AvaloniaProperty.Register<MessageCard, string>(nameof(LogText), "打开 log 文件");
+
     /// <summary>卡片入场：从上方落下，并且从一侧先出现（带一点斜度）。</summary>
     private const double EnterOffsetY = -28;
     private const double EnterAngle = -4.5;
@@ -152,6 +156,12 @@ public partial class MessageCard : UserControl
         set => SetValue(CloseTextProperty, value);
     }
 
+    public string LogText
+    {
+        get => GetValue(LogTextProperty);
+        set => SetValue(LogTextProperty, value);
+    }
+
     /// <summary>一次性填好内容并打开卡片。</summary>
     public void Show(MessageKind kind, string title, string? message = null, string? advice = null)
     {
@@ -173,7 +183,8 @@ public partial class MessageCard : UserControl
             change.Property == TitleProperty ||
             change.Property == MessageProperty ||
             change.Property == AdviceProperty ||
-            change.Property == CloseTextProperty)
+            change.Property == CloseTextProperty ||
+            change.Property == LogTextProperty)
         {
             Apply();
         }
@@ -218,6 +229,7 @@ public partial class MessageCard : UserControl
         ExportButton.Classes.Set("warning", Kind == MessageKind.Warning);
 
         CloseButton.Content = CloseText;
+        LogButton.Content = LogText;
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)

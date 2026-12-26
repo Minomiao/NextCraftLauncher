@@ -680,12 +680,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>打开详情页之前所在的区块，用来决定「返回」回到哪里。</summary>
     private LaunchSection _sectionBeforeVersionDetail = LaunchSection.Versions;
 
-    // 下载/安装失败时的置顶错误弹窗。
+    // 下载/安装/启动失败与游戏崩溃时的置顶错误弹窗。
     [ObservableProperty] private bool _isDownloadErrorDialogOpen;
     [ObservableProperty] private string _downloadErrorTitle = string.Empty;
     [ObservableProperty] private string _downloadErrorHint = string.Empty;
+    [ObservableProperty] private string _errorDialogDetailText = "打开 log 文件";
     private Exception? _downloadErrorException;
     private string _downloadErrorContext = string.Empty;
+    private string _errorReportExtra = string.Empty;
+    private string? _errorDialogDetailPath;
+
+    /// <summary>错误弹窗附加按钮要打开的文件（游戏崩溃时为崩溃报告路径）。</summary>
+    public string? ErrorDialogDetailPath => _errorDialogDetailPath;
 
     // 当前版本不能启动时用 notice 卡片说明原因。
     [ObservableProperty] private bool _isLaunchNoticeOpen;
@@ -725,17 +731,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsDownloadErrorDialogOpen = false;
         DownloadErrorTitle = string.Empty;
         DownloadErrorHint = string.Empty;
+        ErrorDialogDetailText = "打开 log 文件";
         _downloadErrorException = null;
         _downloadErrorContext = string.Empty;
+        _errorReportExtra = string.Empty;
+        _errorDialogDetailPath = null;
     }
 
-    /// <summary>展示下载/安装失败的置顶弹窗；错误原因同时写入日志。</summary>
+    /// <summary>展示下载/安装/启动失败的置顶弹窗；错误原因同时写入日志。</summary>
     private void ShowDownloadError(string context, Exception exception)
     {
         _downloadErrorContext = context;
         _downloadErrorException = exception;
+        _errorReportExtra = string.Empty;
+        _errorDialogDetailPath = null;
+        ErrorDialogDetailText = "打开 log 文件";
+
         DownloadErrorTitle = $"{context} 时出错";
-        DownloadErrorHint = DescribeLikelyCause(exception);
+        var hint = DescribeLikelyCause(exception);
+        DownloadErrorHint = string.IsNullOrWhiteSpace(hint) ? exception.Message : hint;
         IsDownloadErrorDialogOpen = true;
     }
 
@@ -750,6 +764,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         builder.AppendLine($"操作：{_downloadErrorContext}");
         if (HasDownloadErrorHint)
             builder.AppendLine($"推测：{DownloadErrorHint}");
+
+        if (!string.IsNullOrWhiteSpace(_errorReportExtra))
+        {
+            builder.AppendLine();
+            builder.AppendLine("运行详情：");
+            builder.AppendLine(_errorReportExtra);
+        }
 
         builder.AppendLine();
         builder.AppendLine("错误详情：");

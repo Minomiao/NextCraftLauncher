@@ -1078,7 +1078,25 @@ public partial class MainWindow : Window
             viewModel.CloseLaunchNoticeCommand.Execute(null);
     }
 
-    private void OnErrorDialogOpenLog(object? sender, EventArgs e) => OpenLogFile();
+    private void OnErrorDialogOpenLog(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel &&
+            viewModel.ErrorDialogDetailPath is { Length: > 0 } path &&
+            File.Exists(path))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                return;
+            }
+            catch (Exception exception)
+            {
+                LauncherLog.Error("打开崩溃报告失败", exception);
+            }
+        }
+
+        OpenLogFile();
+    }
 
     private void OnErrorDialogExport(object? sender, EventArgs e) => _ = ExportErrorReportAsync();
 

@@ -123,6 +123,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var launchVersionId = _resolved.Id;
+        var launchVersionDirectory = _resolved.VersionDirectory;
+        var launchGameDirectory = IsVersionIsolated ? _resolved.VersionDirectory : MinecraftDirectory;
+
         IsLaunching = true;
         var runId = ++_launchRunId;
         _finishingGameStart = false;
@@ -131,6 +135,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Status = "正在启动...";
 
         var started = false;
+        GameCrashSummary? crashSummary = null;
+        var crashExitCode = 0;
 
         try
         {
@@ -166,14 +172,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
             LauncherLog.Info($"启动游戏：{_resolved.Id}（Java {SelectedJava.MajorVersion}）");
 
             // 游戏输出直接在当前线程写入日志，不占用 UI 线程；
-            // 同时用常见启动日志兜底判断游戏窗口已出现。
+            // 同时用常见启动日志兜底判断游戏窗口已出现，并保留最后一段用于崩溃诊断。
+            var recentGameLines = new List<string>();
+            var recentGameLinesGate = new object();
             var gameLog = new InlineProgress<string>(line =>
             {
                 LauncherLog.Game(line);
+                lock (recentGameLinesGate)
+                {
+                    recentGameLines.Add(line);
+                    if (recentGameLines.Count > 160) recentGameLines.RemoveAt(0);
+                }
+
                 if (IsGameWindowLogLine(line))
                     Dispatcher.UIThread.Post(() => _ = FinishGameStartingAsync(runId));
             });
             var visibility = _settings.LauncherVisibility;
+            var launchStartedAt = DateTime.Now;
 
             var exitCode = await GameLauncher.RunAsync(
                 plan,
@@ -188,7 +203,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 () => Dispatcher.UIThread.Post(() => _ = FinishGameStartingAsync(runId)),
                 _lifetime.Token);
 
-            Status = exitCode == 0 ? "游戏已退出" : $"游戏异常退出（代码 {exitCode}）";
+            if (exitCode == 0)
+            {
+                Status = "游戏已退出";
+            }
+            else
+            {
+                Status = $"游戏异常退出（代码 {exitCode}）";
+                crashExitCode = exitCode;
+
+                List<string> snapshot;
+                lock (recentGameLinesGate) snapshot = new List<string>(recentGameLines);
+                crashSummary = await Task.Run(() => GameCrashAnalyzer.Inspect(
+                    launchGameDirectory, launchVersionDirectory, exitCode, snapshot, launchStartedAt));
+            }
+
             LauncherLog.Info($"游戏退出，代码 {exitCode}");
         }
         catch (OperationCanceledException)
@@ -200,6 +229,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             Status = "启动失败";
             LauncherLog.Error("启动失败", exception);
+            ShowDownloadError($"启动 {launchVersionId}", exception);
         }
         finally
         {
@@ -210,6 +240,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             if (started)
                 GameExited?.Invoke(this, EventArgs.Empty);
+
+            if (crashSummary is not null)
+                ShowGameCrash(launchVersionId, crashExitCode, crashSummary);
         }
     }
 

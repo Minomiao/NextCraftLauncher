@@ -75,6 +75,7 @@ public partial class App : Application
         IClassicDesktopStyleApplicationLifetime desktop,
         SplashWindow splash)
     {
+        splash.SetProgress(10, "正在读取配置…");
         var viewModel = new MainViewModel();
         desktop.Exit += (_, _) => viewModel.Dispose();
 
@@ -84,7 +85,7 @@ public partial class App : Application
 
         try
         {
-            await viewModel.InitializeAsync();
+            await viewModel.InitializeAsync((value, status) => splash.SetProgress(value, status));
         }
         catch (Exception exception)
         {
@@ -94,6 +95,7 @@ public partial class App : Application
 
         // 主窗口的 XAML 解析与首次布局需要几百毫秒；放在启动画面的最短停留期内完成，
         // 这样等待时间被利用起来，而不是先等满再解析。
+        splash.SetProgress(72, "正在准备界面…");
         var buildWatch = System.Diagnostics.Stopwatch.StartNew();
         var window = new MainWindow
         {
@@ -112,6 +114,8 @@ public partial class App : Application
             viewModel.Dispose();
             return;
         }
+
+        splash.SetProgress(80, "正在预热界面…");
 
         // 下载页、设置页的首次布局与模板解析需要几百毫秒。趁启动画面还在、窗口还完全透明时先跑一遍，
         // 用户第一次点开这两个页面时就只剩几毫秒。启动画面是静态的，这一小段不会被察觉。
@@ -136,12 +140,15 @@ public partial class App : Application
             window.Opacity = 1;
         }
 
+        splash.SetProgress(94, "即将完成…");
+
         // 只把 Opacity 改回 1 并不代表已经画好了：合成器还没渲染新的一帧，
         // 马上关掉启动画面就会先露出一块空白或只画了一半的窗口。
         var paintWatch = System.Diagnostics.Stopwatch.StartNew();
         await WaitForPaintAsync(window, 2);
         var paintMilliseconds = paintWatch.ElapsedMilliseconds;
 
+        splash.SetProgress(100, "欢迎回来");
         splash.Close();
 
         // 界面已经画好且启动画面已收起，再开始联网预取。

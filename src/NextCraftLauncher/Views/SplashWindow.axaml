@@ -11,7 +11,7 @@
         Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
         Title="Next Craft Launcher">
 
-    <StackPanel Spacing="4"
+    <StackPanel Spacing="6"
                 VerticalAlignment="Center"
                 HorizontalAlignment="Center">
         <TextBlock Text="NEXT"
@@ -20,5 +20,19 @@
         <TextBlock Text="Minecraft Launcher"
                    Classes="meta"
                    HorizontalAlignment="Center" />
+        <ProgressBar x:Name="SplashProgress"
+                     Width="180"
+                     Height="4"
+                     MinWidth="0"
+                     Minimum="0"
+                     Maximum="100"
+                     Value="0"
+                     Margin="0,22,0,0" />
+        <TextBlock x:Name="SplashStatus"
+                   Text="正在启动…"
+                   Classes="caption"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   Margin="0,2,0,0" />
     </StackPanel>
 </Window>

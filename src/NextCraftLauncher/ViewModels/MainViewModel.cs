@@ -196,20 +196,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>
     /// 启动界面期间完成本地初始化：扫描版本、发现 Java，并先填上缓存的远程清单。
     /// </summary>
-    public async Task InitializeAsync()
+    public async Task InitializeAsync(Action<double, string>? reportProgress = null)
     {
         if (_initialized) return;
         _initialized = true;
 
+        reportProgress?.Invoke(25, "正在扫描本地版本…");
+
         // 主界面只等待本地版本扫描；Java 发现可能很慢，放到后台完成后再刷新界面。
         await RefreshCoreAsync(refreshJava: false);
         _ = RefreshJavaSafeAsync();
+
+        reportProgress?.Invoke(55, "正在读取版本清单缓存…");
 
         // 先把上次缓存的远程清单填上，主界面打开时下载页已有内容；网络刷新在后台继续。
         var cached = await Task.Run(MinecraftVersionCatalog.TryLoadCached, _lifetime.Token);
         if (cached is not null && !_remoteManifestLoaded)
             ApplyRemoteManifest(cached, markLoaded: false);
 
+        reportProgress?.Invoke(65, "本地初始化完成");
         LauncherLog.Info("本地初始化完成");
     }
 

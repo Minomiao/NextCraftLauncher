@@ -41,6 +41,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private int _primaryScreenWidth;
     private int _primaryScreenHeight;
     private int _launchRunId;
+    private bool _finishingGameStart;
 
     /// <summary>从点击启动到游戏窗口出现期间显示进度条。</summary>
     [ObservableProperty] private bool _isGameStarting;
@@ -124,6 +125,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         IsLaunching = true;
         var runId = ++_launchRunId;
+        _finishingGameStart = false;
         IsGameStarting = true;
         GameLaunchProgress = 8;
         Status = "正在启动...";
@@ -202,6 +204,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         finally
         {
             IsLaunching = false;
+            _finishingGameStart = false;
             IsGameStarting = false;
             GameLaunchProgress = 0;
 
@@ -216,16 +219,36 @@ public partial class MainViewModel : ObservableObject, IDisposable
         line.Contains("Created:", StringComparison.Ordinal) ||
         line.Contains("Sound engine started", StringComparison.Ordinal);
 
-    /// <summary>游戏窗口出现后先把进度补到 100%，等过渡走完再收起进度条。</summary>
+    /// <summary>游戏窗口出现后平滑把进度补到 100%，停留片刻再收起进度条。</summary>
     private async Task FinishGameStartingAsync(int runId)
     {
-        if (runId != _launchRunId || !IsGameStarting || GameLaunchProgress >= 100) return;
+        if (runId != _launchRunId || !IsGameStarting || _finishingGameStart) return;
+        _finishingGameStart = true;
 
+        const int steps = 8;
+        var start = Math.Min(GameLaunchProgress, 95);
+
+        for (var step = 1; step <= steps; step++)
+        {
+            if (runId != _launchRunId || !IsGameStarting) return;
+
+            GameLaunchProgress = start + (100 - start) * step / steps;
+            try
+            {
+                await Task.Delay(120, _lifetime.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+
+        if (runId != _launchRunId || !IsGameStarting) return;
         GameLaunchProgress = 100;
 
         try
         {
-            await Task.Delay(550, _lifetime.Token);
+            await Task.Delay(500, _lifetime.Token);
         }
         catch (OperationCanceledException)
         {

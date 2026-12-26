@@ -642,6 +642,10 @@ public partial class LaunchView : UserControl
         GameLaunchDot.Opacity = 0;
         GameLaunchProgressBar.Opacity = 1;
         _launchProgressScale.ScaleX = 1;
+
+        // 等横向展开完成后再让填充从 0 开始走。
+        await Task.Delay(330);
+        if (revision != _launchProgressRevision) return;
         RevealGameLaunchProgress();
     }
 

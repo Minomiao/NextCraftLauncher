@@ -435,6 +435,7 @@
                         <!-- 大版本显示：无容器的弧形轮播，一次一页 -->
                         <controls:ArcCarousel ItemsSource="{Binding Versions}"
                                               SelectedItem="{Binding SelectedVersion}"
+                                              IsLocked="{Binding IsGameStarting}"
                                               Height="104"
                                               HorizontalAlignment="Stretch">
                             <controls:ArcCarousel.ItemTemplate>

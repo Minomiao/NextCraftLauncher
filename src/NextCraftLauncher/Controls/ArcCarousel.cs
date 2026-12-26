@@ -3,7 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -39,6 +42,10 @@ public class ArcCarousel : UserControl
     public static readonly StyledProperty<bool> CornerArcProperty =
         AvaloniaProperty.Register<ArcCarousel, bool>(nameof(CornerArc));
 
+    /// <summary>启动游戏期间锁定：禁止滚动与翻页，两侧的预选版本淡出。</summary>
+    public static readonly StyledProperty<bool> IsLockedProperty =
+        AvaloniaProperty.Register<ArcCarousel, bool>(nameof(IsLocked));
+
     /// <summary>弹簧刚度：越大越跟手，越小越“重”。</summary>
     private const double Stiffness = 60;
 
@@ -52,6 +59,18 @@ public class ArcCarousel : UserControl
     private const double CornerStepAngle = 40;
 
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
+
+    private static readonly Transitions FadeSideTransitions = new()
+    {
+        new DoubleTransition
+        {
+            Property = Visual.OpacityProperty,
+            Duration = TimeSpan.FromMilliseconds(220),
+            Easing = new CubicEaseOut(),
+        },
+    };
+
+    private int _fadeRevision;
 
     private readonly Grid _host = new();
     private readonly List<Entry> _entries = new();
@@ -91,6 +110,7 @@ public class ArcCarousel : UserControl
         ItemTemplateProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.Rebuild());
         SelectedItemProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.OnSelectedItemChanged());
         CornerArcProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.ApplyAll());
+        IsLockedProperty.Changed.AddClassHandler<ArcCarousel>((carousel, _) => carousel.OnLockedChanged());
     }
 
     public IEnumerable? ItemsSource
@@ -115,6 +135,12 @@ public class ArcCarousel : UserControl
     {
         get => GetValue(CornerArcProperty);
         set => SetValue(CornerArcProperty, value);
+    }
+
+    public bool IsLocked
+    {
+        get => GetValue(IsLockedProperty);
+        set => SetValue(IsLockedProperty, value);
     }
 
     // ------------------------------------------------------------ 构建
@@ -438,9 +464,13 @@ public class ArcCarousel : UserControl
         var opacity = CornerArc
             ? Math.Max(0, 1 - 0.4 * Math.Min(distance, 1) - 0.6 * Math.Max(0, distance - 1))
             : Math.Max(0, 1 - distance * 0.55);
+
+        // 启动游戏期间只保留正中的版本，两侧预选版本淡出到消失。
+        if (IsLocked) opacity *= Math.Clamp(1 - distance * 2, 0, 1);
+
         if (Math.Abs(entry.Host.Opacity - opacity) > 0.001) entry.Host.Opacity = opacity;
 
-        var hitTest = !CornerArc || distance <= 1.01;
+        var hitTest = !IsLocked && (!CornerArc || distance <= 1.01);
         if (entry.Host.IsHitTestVisible != hitTest) entry.Host.IsHitTestVisible = hitTest;
 
         var targetDistance = _entries.Count == 0
@@ -466,7 +496,7 @@ public class ArcCarousel : UserControl
         if (entry.Host.ZIndex != zIndex) entry.Host.ZIndex = zIndex;
 
         // 两侧的项可以点击翻页，给个手型光标。
-        var clickable = distance > 0.5;
+        var clickable = !IsLocked && distance > 0.5;
         if (entry.Clickable != clickable)
         {
             entry.Clickable = clickable;
@@ -477,6 +507,7 @@ public class ArcCarousel : UserControl
     /// <summary>点两侧的项切到那一页；点中间项不做事。</summary>
     private void OnItemPressed(Entry entry, PointerPressedEventArgs e)
     {
+        if (IsLocked) return;
         if (!e.GetCurrentPoint(entry.Host).Properties.IsLeftButtonPressed) return;
         if (Math.Abs(entry.Offset) < 0.5) return;
 
@@ -488,6 +519,12 @@ public class ArcCarousel : UserControl
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
+        if (IsLocked)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_entries.Count == 0) return;
 
         // 纵向滚轮与控制板的横向滑动都支持：向上/向右回退，向下/向左前进。
@@ -497,6 +534,32 @@ public class ArcCarousel : UserControl
 
         ApplyStep(delta > 0 ? -1 : 1);
         e.Handled = true;
+    }
+
+    private void OnLockedChanged()
+    {
+        var revision = ++_fadeRevision;
+
+        foreach (var entry in _entries)
+            entry.Host.Transitions = Motion.Reduced ? null : FadeSideTransitions;
+
+        if (IsLocked)
+        {
+            _velocity = 0;
+            _target = Math.Round(_page);
+        }
+
+        ApplyAll();
+
+        if (!Motion.Reduced) _ = ClearFadeTransitionsAsync(revision);
+    }
+
+    private async Task ClearFadeTransitionsAsync(int revision)
+    {
+        await Task.Delay(260);
+        if (revision != _fadeRevision) return;
+
+        foreach (var entry in _entries) entry.Host.Transitions = null;
     }
 
     /// <summary>移动一格目标页。反向时先吃掉当前惯性，避免还没停下就多翻一页。</summary>

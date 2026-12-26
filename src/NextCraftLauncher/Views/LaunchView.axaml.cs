@@ -70,6 +70,9 @@ public partial class LaunchView : UserControl
 
     private readonly TranslateTransform _pillOffset = new();
     private readonly RotateTransform _plusRotation = new();
+    private readonly ScaleTransform _launchProgressScale = new(0, 1);
+    private readonly TranslateTransform _launchProgressDotOffset = new();
+    private int _launchProgressRevision;
     private MainViewModel? _viewModel;
     private Rect? _pillTarget;
     private bool _pillAnimated;
@@ -144,6 +147,10 @@ public partial class LaunchView : UserControl
 
         AccountPill.RenderTransform = _pillOffset;
 
+        GameLaunchProgressBar.RenderTransformOrigin = RelativePoint.Center;
+        GameLaunchProgressBar.RenderTransform = _launchProgressScale;
+        GameLaunchDot.RenderTransform = _launchProgressDotOffset;
+
         AddFolderPlusIcon.RenderTransformOrigin = RelativePoint.Center;
         AddFolderPlusIcon.RenderTransform = _plusRotation;
         _plusRotation.Transitions = Motion.Reduced ? null : PlusRotation;
@@ -191,6 +198,15 @@ public partial class LaunchView : UserControl
         if (e.PropertyName is nameof(MainViewModel.IsMicrosoftAccount) or nameof(MainViewModel.IsOfflineAccount))
         {
             SnapAccountPill(animate: true);
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.IsGameStarting))
+        {
+            if (_viewModel?.IsGameStarting == true)
+                _ = PlayGameLaunchProgressIntroAsync();
+            else
+                HideGameLaunchProgress();
             return;
         }
 
@@ -549,6 +565,105 @@ public partial class LaunchView : UserControl
     {
         if (sender is ComboBox { SelectedItem: string name } && DataContext is MainViewModel viewModel)
             viewModel.SelectOfflineAccount(name);
+    }
+
+    /// <summary>启动进度条出现：小圆点弹跳两下落定，再从中间向两侧展开成进度条。</summary>
+    private async Task PlayGameLaunchProgressIntroAsync()
+    {
+        var revision = ++_launchProgressRevision;
+        StopLaunchProgressTransitions();
+        ResetLaunchProgressVisuals();
+
+        if (Motion.Reduced)
+        {
+            GameLaunchProgressBar.Opacity = 1;
+            _launchProgressScale.ScaleX = 1;
+            return;
+        }
+
+        GameLaunchDot.Opacity = 1;
+        var dotOffset = _launchProgressDotOffset;
+
+        // 向上弹起
+        dotOffset.Transitions = LaunchDotMove(180, new CubicEaseOut());
+        dotOffset.Y = -12;
+        await Task.Delay(190);
+        if (revision != _launchProgressRevision) return;
+
+        // 落到轨道位置
+        dotOffset.Transitions = LaunchDotMove(240, new CubicEaseIn());
+        dotOffset.Y = 0;
+        await Task.Delay(245);
+        if (revision != _launchProgressRevision) return;
+
+        // 小反弹一次再落定
+        dotOffset.Transitions = LaunchDotMove(130, new CubicEaseOut());
+        dotOffset.Y = -5;
+        await Task.Delay(135);
+        if (revision != _launchProgressRevision) return;
+
+        dotOffset.Transitions = LaunchDotMove(150, new CubicEaseIn());
+        dotOffset.Y = 0;
+        await Task.Delay(155);
+        if (revision != _launchProgressRevision) return;
+
+        // 圆点淡出，进度条从中心向两侧展开
+        dotOffset.Transitions = null;
+        dotOffset.Y = 0;
+        GameLaunchDot.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = TimeSpan.FromMilliseconds(120),
+                Easing = new CubicEaseOut(),
+            },
+        };
+        _launchProgressScale.Transitions = new Transitions
+        {
+            new DoubleTransition
+            {
+                Property = ScaleTransform.ScaleXProperty,
+                Duration = TimeSpan.FromMilliseconds(320),
+                Easing = new CubicEaseOut(),
+            },
+        };
+
+        GameLaunchDot.Opacity = 0;
+        GameLaunchProgressBar.Opacity = 1;
+        _launchProgressScale.ScaleX = 1;
+    }
+
+    private static Transitions LaunchDotMove(int milliseconds, Easing easing) => new()
+    {
+        new DoubleTransition
+        {
+            Property = TranslateTransform.YProperty,
+            Duration = TimeSpan.FromMilliseconds(milliseconds),
+            Easing = easing,
+        },
+    };
+
+    private void HideGameLaunchProgress()
+    {
+        ++_launchProgressRevision;
+        StopLaunchProgressTransitions();
+        ResetLaunchProgressVisuals();
+    }
+
+    private void StopLaunchProgressTransitions()
+    {
+        _launchProgressScale.Transitions = null;
+        _launchProgressDotOffset.Transitions = null;
+        GameLaunchDot.Transitions = null;
+    }
+
+    private void ResetLaunchProgressVisuals()
+    {
+        GameLaunchProgressBar.Opacity = 0;
+        _launchProgressScale.ScaleX = 0;
+        GameLaunchDot.Opacity = 0;
+        _launchProgressDotOffset.Y = 0;
     }
 
     /// <summary>点离线账号输入框右侧的下拉图标按钮。</summary>

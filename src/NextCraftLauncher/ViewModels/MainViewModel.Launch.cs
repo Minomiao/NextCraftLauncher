@@ -235,7 +235,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             GameLaunchProgress = start + (100 - start) * step / steps;
             try
             {
-                await Task.Delay(250, _lifetime.Token);
+                await Task.Delay(190, _lifetime.Token);
             }
             catch (OperationCanceledException)
             {

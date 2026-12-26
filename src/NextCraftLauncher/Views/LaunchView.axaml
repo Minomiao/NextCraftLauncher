@@ -554,7 +554,7 @@
                             <ProgressBar x:Name="GameLaunchProgressBar"
                                          Minimum="0"
                                          Maximum="100"
-                                         Value="{Binding GameLaunchProgress}"
+                                         Value="0"
                                          Opacity="0"
                                          Height="4"
                                          MinWidth="0"

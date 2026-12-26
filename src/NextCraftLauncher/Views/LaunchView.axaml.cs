@@ -73,6 +73,7 @@ public partial class LaunchView : UserControl
     private readonly ScaleTransform _launchProgressScale = new(0, 1);
     private readonly TranslateTransform _launchProgressDotOffset = new();
     private int _launchProgressRevision;
+    private bool _gameProgressRevealed;
     private MainViewModel? _viewModel;
     private Rect? _pillTarget;
     private bool _pillAnimated;
@@ -207,6 +208,14 @@ public partial class LaunchView : UserControl
                 _ = PlayGameLaunchProgressIntroAsync();
             else
                 HideGameLaunchProgress();
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.GameLaunchProgress))
+        {
+            // 展开动画开始前进度保持 0；展开后无论真实进度在哪，都从 0 过渡过去。
+            if (_gameProgressRevealed && _viewModel is not null)
+                GameLaunchProgressBar.Value = _viewModel.GameLaunchProgress;
             return;
         }
 
@@ -578,6 +587,7 @@ public partial class LaunchView : UserControl
         {
             GameLaunchProgressBar.Opacity = 1;
             _launchProgressScale.ScaleX = 1;
+            RevealGameLaunchProgress();
             return;
         }
 
@@ -632,6 +642,14 @@ public partial class LaunchView : UserControl
         GameLaunchDot.Opacity = 0;
         GameLaunchProgressBar.Opacity = 1;
         _launchProgressScale.ScaleX = 1;
+        RevealGameLaunchProgress();
+    }
+
+    /// <summary>进度条展开的同时，让填充从 0 过渡到当前真实进度。</summary>
+    private void RevealGameLaunchProgress()
+    {
+        _gameProgressRevealed = true;
+        if (_viewModel is not null) GameLaunchProgressBar.Value = _viewModel.GameLaunchProgress;
     }
 
     private static Transitions LaunchDotMove(int milliseconds, Easing easing) => new()
@@ -660,7 +678,9 @@ public partial class LaunchView : UserControl
 
     private void ResetLaunchProgressVisuals()
     {
+        _gameProgressRevealed = false;
         GameLaunchProgressBar.Opacity = 0;
+        GameLaunchProgressBar.Value = 0;
         _launchProgressScale.ScaleX = 0;
         GameLaunchDot.Opacity = 0;
         _launchProgressDotOffset.Y = 0;

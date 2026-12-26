@@ -40,6 +40,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private int _launcherWindowHeight;
     private int _primaryScreenWidth;
     private int _primaryScreenHeight;
+    private int _launchRunId;
+
+    /// <summary>从点击启动到游戏窗口出现期间显示进度条。</summary>
+    [ObservableProperty] private bool _isGameStarting;
+
+    [ObservableProperty] private double _gameLaunchProgress;
 
     /// <summary>主窗口把自身尺寸与主屏幕工作区同步给启动设置使用。</summary>
     public void UpdateLauncherWindowMetrics(
@@ -117,6 +123,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         IsLaunching = true;
+        var runId = ++_launchRunId;
+        IsGameStarting = true;
+        GameLaunchProgress = 8;
         Status = "正在启动...";
 
         var started = false;
@@ -145,10 +154,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 xuid = session.Xuid;
             }
 
+            GameLaunchProgress = 30;
+
             var options = new LaunchOptions(
                 playerName, MemoryMb, IsVersionIsolated, width, height, fullscreen, accessToken, uuid, xuid);
             var plan = LaunchPlanBuilder.Build(_resolved, SelectedJava, options);
 
+            GameLaunchProgress = 45;
             LauncherLog.Info($"启动游戏：{_resolved.Id}（Java {SelectedJava.MajorVersion}）");
 
             // 游戏输出直接在当前线程写入日志，不占用 UI 线程。
@@ -162,8 +174,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 () =>
                 {
                     started = true;
+                    GameLaunchProgress = 70;
                     GameStarted?.Invoke(this, visibility);
                 },
+                () => Dispatcher.UIThread.Post(() => MarkGameWindowShown(runId)),
                 _lifetime.Token);
 
             Status = exitCode == 0 ? "游戏已退出" : $"游戏异常退出（代码 {exitCode}）";
@@ -182,10 +196,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
         finally
         {
             IsLaunching = false;
+            IsGameStarting = false;
+            GameLaunchProgress = 0;
 
             if (started)
                 GameExited?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private void MarkGameWindowShown(int runId)
+    {
+        if (runId != _launchRunId || !IsGameStarting) return;
+
+        GameLaunchProgress = 100;
+        IsGameStarting = false;
     }
 
     public async Task SetPreferredJavaAsync(string javaPath)

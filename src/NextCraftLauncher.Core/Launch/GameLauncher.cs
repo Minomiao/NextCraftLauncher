@@ -14,6 +14,7 @@ public static class GameLauncher
         IProgress<string>? log = null,
         GameProcessPriority priority = GameProcessPriority.Normal,
         Action? started = null,
+        Action? windowShown = null,
         CancellationToken cancellationToken = default)
     {
         var startInfo = new ProcessStartInfo(plan.JavaPath)
@@ -49,6 +50,9 @@ public static class GameLauncher
         ApplyPriority(process, priority);
         started?.Invoke();
 
+        if (windowShown is not null)
+            _ = WatchForWindowShownAsync(process, windowShown, cancellationToken);
+
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
@@ -65,6 +69,45 @@ public static class GameLauncher
         // 确保异步输出事件全部送达。
         process.WaitForExit();
         return process.ExitCode;
+    }
+
+    /// <summary>轮询游戏进程的主窗口句柄，窗口出现后回调一次。</summary>
+    private static async Task WatchForWindowShownAsync(
+        Process process,
+        Action windowShown,
+        CancellationToken cancellationToken)
+    {
+        const int timeoutMilliseconds = 120_000;
+        const int stepMilliseconds = 120;
+        var waited = 0;
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested && waited < timeoutMilliseconds)
+            {
+                await Task.Delay(stepMilliseconds, cancellationToken).ConfigureAwait(false);
+                waited += stepMilliseconds;
+
+                if (process.HasExited) return;
+
+                process.Refresh();
+                if (process.MainWindowHandle != IntPtr.Zero)
+                {
+                    windowShown();
+                    return;
+                }
+            }
+
+            // 个别环境拿不到主窗口句柄，超时后也按已完成处理，避免进度条一直挂着。
+            if (!cancellationToken.IsCancellationRequested) windowShown();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            // 进程提前退出或对象已释放时忽略。
+        }
     }
 
     /// <summary>调整游戏进程优先级；权限不足时保持系统默认，不影响启动。</summary>

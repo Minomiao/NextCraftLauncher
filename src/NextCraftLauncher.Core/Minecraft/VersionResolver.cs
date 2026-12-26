@@ -46,6 +46,8 @@ public static class VersionResolver
         var libraries = new List<ResolvedLibrary>();
         var nativeLibraries = new List<ResolvedLibrary>();
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenClasspathKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenNativeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var library in merged.Libraries ?? new List<LibraryInfo>())
         {
@@ -53,8 +55,10 @@ public static class VersionResolver
 
             var artifact = library.Downloads?.Artifact;
             var relativePath = artifact?.Path;
+            var key = LibraryKey(library.Name) ?? library.Name;
+            var hasNatives = library.Natives is { Count: > 0 };
 
-            if (library.Natives is { Count: > 0 })
+            if (hasNatives)
             {
                 // 仅用于 natives 的库不把基础 jar 放进 classpath（与 PCL2 一致）。
                 relativePath = null;
@@ -65,7 +69,8 @@ public static class VersionResolver
                 relativePath = DeriveMavenPath(library.Name);
             }
 
-            if (!string.IsNullOrEmpty(relativePath))
+            if (!string.IsNullOrEmpty(relativePath) &&
+                (key is null || seenClasspathKeys.Add(key)))
             {
                 var fullPath = Path.Combine(
                     minecraftDirectory,
@@ -76,8 +81,10 @@ public static class VersionResolver
             }
 
             // 老版本（1.18 及以前）把 natives 放在 classifiers 里，需要解压到 natives 目录。
-            if (library.Natives is { Count: > 0 } natives &&
-                library.Downloads?.Classifiers is { Count: > 0 } classifiers)
+            if (hasNatives &&
+                library.Natives is { Count: > 0 } natives &&
+                library.Downloads?.Classifiers is { Count: > 0 } classifiers &&
+                (key is null || seenNativeKeys.Add(key)))
             {
                 var native = SelectNativeArtifact(natives, classifiers, environment);
                 if (native?.Path is { Length: > 0 } nativePath)
@@ -187,17 +194,13 @@ public static class VersionResolver
             merged.MinecraftArguments = info.MinecraftArguments ?? merged.MinecraftArguments;
         }
 
-        // 依赖库：子版本优先，按 group:artifact:classifier 去重。
+        // 依赖库：子版本在前，父版本在后。
+        // 不在这里按名字去重：同一个库可能按不同系统规则重复出现（如 macOS 的 LWJGL 3.2.1
+        // 与其他系统的 3.2.2），也有基础 jar 与 natives 两个同名条目；
+        // 必须先按规则过滤，再在 Resolve 里分别去重。
         var libraries = new List<LibraryInfo>();
-        var libraryKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, info) in chain)
-        {
-            foreach (var library in info.Libraries ?? new List<LibraryInfo>())
-            {
-                var key = LibraryKey(library.Name) ?? library.Name ?? Guid.NewGuid().ToString();
-                if (libraryKeys.Add(key)) libraries.Add(library);
-            }
-        }
+            libraries.AddRange(info.Libraries ?? new List<LibraryInfo>());
         merged.Libraries = libraries;
 
         // 参数：父版本在前，子版本在后（加载器追加的参数排在原版之后）。

@@ -65,8 +65,8 @@ public class ArcCarousel : UserControl
         new DoubleTransition
         {
             Property = Visual.OpacityProperty,
-            Duration = TimeSpan.FromMilliseconds(220),
-            Easing = new CubicEaseOut(),
+            Duration = TimeSpan.FromMilliseconds(650),
+            Easing = new SineEaseInOut(),
         },
     };
 
@@ -556,7 +556,7 @@ public class ArcCarousel : UserControl
 
     private async Task ClearFadeTransitionsAsync(int revision)
     {
-        await Task.Delay(260);
+        await Task.Delay(700);
         if (revision != _fadeRevision) return;
 
         foreach (var entry in _entries) entry.Host.Transitions = null;

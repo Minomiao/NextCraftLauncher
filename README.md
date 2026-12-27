@@ -48,10 +48,8 @@ MC百科内容以 BY-NC-SA 3.0 协议提供。
 `src/NextCraftLauncher/Assets/Icons/` 下的图片只用于界面装饰，不参与游戏启动：
 
 - `Blocks/`：方块贴图取自 Minecraft 26.3 的客户端资源，每张人为改动了几个像素
-- `Sprites/`：Fabric、NeoForge 的标志（由项目作者提供）、Iris 图标与 Minecraft 26.3 的蜜脾物品贴图，
-  同样做了轻微调色；渲染时按不透明像素挤出厚度
-- `Discs/`：取自 Minecraft 26.4-rc-1 的 4 张唱片贴图；`Discs/Circle/` 是按像素变形得到的圆形版本，
-  原图与圆形图都保留，供界面按需使用
+- `Sprites/`：Fabric、NeoForge 的标志、Iris 图标与 Minecraft 26.3 的蜜脾物品贴图，做了轻微调色。
+- `Discs/`：取自 Minecraft 26.4-rc-1 的 4 张唱片贴图；`Discs/Circle/` 是按像素变形得到的圆形版本。
 
 图标会在首次启动时按固定角度预渲染到 `NCL\cache\icons\`，参数不匹配时自动重建。
 

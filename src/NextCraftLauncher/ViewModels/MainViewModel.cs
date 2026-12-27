@@ -964,7 +964,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool CanLaunch =>
         !IsBusy &&
-        !IsLaunching &&
+        !IsGameStarting &&
         (!IsMicrosoftAccount || HasMicrosoftAccount) &&
         _resolved is { IsComplete: true } &&
         SelectedJava is not null &&
@@ -1207,6 +1207,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanManageSelectedVersion));
         OnPropertyChanged(nameof(CanDownloadSelected));
         OnPropertyChanged(nameof(CanPrimaryDownload));
+    }
+
+    partial void OnIsGameStartingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanLaunch));
     }
 
     partial void OnIsBusyChanged(bool value)

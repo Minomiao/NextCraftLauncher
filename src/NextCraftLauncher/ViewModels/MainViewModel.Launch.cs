@@ -41,6 +41,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private int _primaryScreenWidth;
     private int _primaryScreenHeight;
     private int _launchRunId;
+    private int _activeGameCount;
+    private bool _anyGameStartedInBatch;
+    private bool _launchRequestPending;
     private bool _finishingGameStart;
 
     /// <summary>从点击启动到游戏窗口出现期间显示进度条。</summary>
@@ -91,17 +94,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task LaunchAsync()
     {
-        // 正在扫描版本或已经在启动时，点按钮不应该弹出“无法启动”。
-        if (IsBusy || IsLaunching) return;
+        // 正在扫描版本或已有一次启动正在进行时，点按钮不应该弹出“无法启动”。
+        // 游戏启动完成后允许再启动另一个实例。
+        if (IsBusy || _launchRequestPending || IsGameStarting) return;
+        _launchRequestPending = true;
 
         if (IsMicrosoftAccount && !CanUseMicrosoftLogin)
         {
+            _launchRequestPending = false;
             ShowLaunchNotice("正版登录暂不可用，请切换到离线账号后再启动。", "暂不可用");
             return;
         }
 
         if (IsMicrosoftAccount && !HasMicrosoftAccount)
         {
+            _launchRequestPending = false;
             ShowLaunchNotice("已选择正版账号，但尚未登录：请点击上方的「登录」，或切换到离线账号。");
             return;
         }
@@ -111,6 +118,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (!CanLaunch || _resolved is null || SelectedJava is null)
         {
+            _launchRequestPending = false;
             var reason = LaunchWarning;
             if (string.IsNullOrWhiteSpace(reason))
             {
@@ -123,10 +131,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _launchRequestPending = false;
+
         var launchVersionId = _resolved.Id;
         var launchVersionDirectory = _resolved.VersionDirectory;
         var launchGameDirectory = IsVersionIsolated ? _resolved.VersionDirectory : MinecraftDirectory;
 
+        _activeGameCount++;
         IsLaunching = true;
         var runId = ++_launchRunId;
         _finishingGameStart = false;
@@ -134,7 +145,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         GameLaunchProgress = 8;
         Status = "正在启动...";
 
-        var started = false;
         GameCrashSummary? crashSummary = null;
         var crashExitCode = 0;
 
@@ -196,20 +206,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 _settings.GameProcessPriority,
                 () =>
                 {
-                    started = true;
+                    _anyGameStartedInBatch = true;
                     GameLaunchProgress = 70;
                     GameStarted?.Invoke(this, visibility);
                 },
                 () => Dispatcher.UIThread.Post(() => _ = FinishGameStartingAsync(runId)),
                 _lifetime.Token);
 
-            if (exitCode == 0)
+            if (runId == _launchRunId)
+                Status = exitCode == 0 ? "游戏已退出" : $"游戏异常退出（代码 {exitCode}）";
+
+            if (exitCode != 0)
             {
-                Status = "游戏已退出";
-            }
-            else
-            {
-                Status = $"游戏异常退出（代码 {exitCode}）";
                 crashExitCode = exitCode;
 
                 List<string> snapshot;
@@ -222,24 +230,33 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            Status = "启动已取消";
+            if (runId == _launchRunId) Status = "启动已取消";
             LauncherLog.Warn("启动已取消");
         }
         catch (Exception exception)
         {
-            Status = "启动失败";
+            if (runId == _launchRunId) Status = "启动失败";
             LauncherLog.Error("启动失败", exception);
             ShowDownloadError($"启动 {launchVersionId}", exception);
         }
         finally
         {
-            IsLaunching = false;
-            _finishingGameStart = false;
-            IsGameStarting = false;
-            GameLaunchProgress = 0;
+            if (_activeGameCount > 0) _activeGameCount--;
+            IsLaunching = _activeGameCount > 0;
 
-            if (started)
+            // 只清理属于最新一次启动的进度条状态；旧实例退出不能打断新实例的启动进度。
+            if (runId == _launchRunId)
+            {
+                _finishingGameStart = false;
+                IsGameStarting = false;
+                GameLaunchProgress = 0;
+            }
+
+            if (_anyGameStartedInBatch && _activeGameCount == 0)
+            {
+                _anyGameStartedInBatch = false;
                 GameExited?.Invoke(this, EventArgs.Empty);
+            }
 
             if (crashSummary is not null)
                 ShowGameCrash(launchVersionId, crashExitCode, crashSummary);

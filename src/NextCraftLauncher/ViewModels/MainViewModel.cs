@@ -972,7 +972,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool CanDownloadJava =>
         !IsBusy &&
-        !IsLaunching &&
         _resolved is not null &&
         _resolved.RequiredJavaMajor > 0;
 
@@ -982,7 +981,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool CanDownloadSelected =>
         !IsBusy &&
-        !IsLaunching &&
         SelectedRemoteVersion is not null &&
         VersionNaming.Normalize(VersionName).Length > 0;
 
@@ -1028,8 +1026,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public bool CanManageSelectedVersion =>
         !IsBusy &&
-        !IsLaunching &&
-        SelectedVersion is not null;
+        SelectedVersion is not null &&
+        !IsVersionRunning(SelectedVersion);
 
 
     /// <summary>所有运行中任务的平均进度。</summary>
@@ -1200,14 +1198,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnIsLaunchingChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanLaunch));
-        OnPropertyChanged(nameof(CanDownloadJava));
-        OnPropertyChanged(nameof(CanManageSelectedVersion));
-        OnPropertyChanged(nameof(CanDownloadSelected));
-        OnPropertyChanged(nameof(CanPrimaryDownload));
-    }
 
     partial void OnIsGameStartingChanged(bool value)
     {

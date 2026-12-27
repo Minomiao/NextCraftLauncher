@@ -311,6 +311,12 @@ public partial class MainViewModel
     {
         if (item is null || VersionSettingsVersion is not { } version) return;
 
+        if (IsVersionRunning(version))
+        {
+            SetVersionContentMessage(item.Kind, "版本正在运行，暂时无法修改");
+            return;
+        }
+
         var enable = item.IsDisabled;
         string destination;
 
@@ -325,24 +331,28 @@ public partial class MainViewModel
         catch (Exception exception)
         {
             LauncherLog.Warn($"{(enable ? "启用" : "禁用")}{ContentLabel(item.Kind)} 失败（{item.Name}）：{exception.Message}");
-            var message = "操作失败：文件可能正被游戏占用";
-            switch (item.Kind)
-            {
-                case VersionContentKind.ResourcePack:
-                    VersionResourcePacksCountText = message;
-                    break;
-                case VersionContentKind.ShaderPack:
-                    VersionShadersCountText = message;
-                    break;
-                default:
-                    VersionModsCountText = message;
-                    break;
-            }
+            SetVersionContentMessage(item.Kind, "操作失败：文件可能正被游戏占用");
             return;
         }
 
         // 只更新这一项：重建列表会重推进场动画，也会丢掉当前选中行。
         item.ApplyMove(destination, disabled: !enable);
+    }
+
+    private void SetVersionContentMessage(VersionContentKind kind, string message)
+    {
+        switch (kind)
+        {
+            case VersionContentKind.ResourcePack:
+                VersionResourcePacksCountText = message;
+                break;
+            case VersionContentKind.ShaderPack:
+                VersionShadersCountText = message;
+                break;
+            default:
+                VersionModsCountText = message;
+                break;
+        }
     }
 
     private string MoveContent(VersionItemViewModel version, VersionContentItemViewModel item, bool enable)
@@ -421,6 +431,12 @@ public partial class MainViewModel
         var version = VersionSettingsVersion;
         if (version is null) return;
 
+        if (IsVersionRunning(version))
+        {
+            ShowLaunchNotice("该版本正在运行，暂时不能修改版本名。", "修改失败");
+            return;
+        }
+
         _versionInputTarget = version;
         VersionInputTitle = "修改版本名";
         VersionInputValue = version.Id;
@@ -475,9 +491,10 @@ public partial class MainViewModel
     /// <summary>把版本文件夹、JSON、JAR 以及 JSON 里的 id 一起改成新名字。</summary>
     private async Task RenameVersionAsync(VersionItemViewModel version, string newId)
     {
-        if (IsBusy || IsLaunching)
+        if (IsBusy || IsVersionRunning(version))
         {
-            ShowLaunchNotice("正在扫描或启动游戏，暂时不能修改版本名。", "修改失败");
+            var reason = IsVersionRunning(version) ? "该版本正在运行" : "正在扫描";
+            ShowLaunchNotice($"{reason}，暂时不能修改版本名。", "修改失败");
             return;
         }
 
@@ -705,6 +722,12 @@ public partial class MainViewModel
     {
         var version = VersionSettingsVersion;
         if (version is null) return;
+
+        if (IsVersionRunning(version))
+        {
+            ShowLaunchNotice("该版本正在运行，暂时不能补全文件。", "无法补全");
+            return;
+        }
 
         var task = TryCreateTask($"{version.Id} 补全文件", DownloadTaskKind.Version, $"repair:{version.Id}");
         if (task is null) return;

@@ -304,6 +304,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (version is not null) SelectedVersion = version;
         if (SelectedVersion is null) return;
 
+        if (IsVersionRunning(SelectedVersion))
+        {
+            ShowLaunchNotice("该版本正在运行，暂时不能删除。", "无法删除");
+            return;
+        }
+
         VersionDeleteDialogMessage =
             $"确定要处理版本 “{SelectedVersion.Id}” 吗？\n\n" +
             $"{SelectedVersion.DirectoryPath}\n\n" +
@@ -431,7 +437,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var version = SelectedVersion;
         IsVersionDeleteDialogOpen = false;
-        if (version is null || IsBusy || IsLaunching) return;
+        if (version is null || IsBusy || IsVersionRunning(version)) return;
 
         IsVersionDetailOpen = false;
 

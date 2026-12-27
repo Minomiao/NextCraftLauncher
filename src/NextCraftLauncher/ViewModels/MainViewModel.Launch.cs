@@ -46,6 +46,40 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _launchRequestPending;
     private bool _finishingGameStart;
 
+    /// <summary>正在运行的版本目录 → 实例数；多开同一版本时最后一个退出才移除。</summary>
+    private readonly Dictionary<string, int> _runningVersions = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool IsVersionRunning(VersionItemViewModel? version)
+        => version is not null && IsVersionRunning(version.DirectoryPath);
+
+    private bool IsVersionRunning(string directory)
+        => AppSettings.NormalizePath(directory) is { } key && _runningVersions.ContainsKey(key);
+
+    private void AddRunningVersion(string directory)
+    {
+        var key = AppSettings.NormalizePath(directory);
+        if (key is null) return;
+
+        _runningVersions.TryGetValue(key, out var count);
+        _runningVersions[key] = count + 1;
+        NotifyVersionRunningChanged();
+    }
+
+    private void RemoveRunningVersion(string directory)
+    {
+        var key = AppSettings.NormalizePath(directory);
+        if (key is null || !_runningVersions.TryGetValue(key, out var count)) return;
+
+        if (count <= 1) _runningVersions.Remove(key);
+        else _runningVersions[key] = count - 1;
+        NotifyVersionRunningChanged();
+    }
+
+    private void NotifyVersionRunningChanged()
+    {
+        OnPropertyChanged(nameof(CanManageSelectedVersion));
+    }
+
     /// <summary>从点击启动到游戏窗口出现期间显示进度条。</summary>
     [ObservableProperty] private bool _isGameStarting;
 
@@ -150,6 +184,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
+            AddRunningVersion(launchVersionDirectory);
+
             var (width, height, fullscreen) = ResolveGameWindow();
 
             if (!IsMicrosoftAccount && string.IsNullOrWhiteSpace(OfflineAccountInput) &&
@@ -241,6 +277,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            RemoveRunningVersion(launchVersionDirectory);
             if (_activeGameCount > 0) _activeGameCount--;
             IsLaunching = _activeGameCount > 0;
 

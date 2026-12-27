@@ -1137,7 +1137,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (SelectedRemoteVersion is null ||
             _selectedLoaderKey is null ||
             _selectedLoaderVersion is null ||
-            IsBusy || IsLaunching)
+            IsBusy)
         {
             return;
         }

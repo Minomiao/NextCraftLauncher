@@ -32,7 +32,7 @@ public partial class MainViewModel
     /// </summary>
     private Task InstallModpackAsync(ModVersionItemViewModel item)
     {
-        if (IsBusy || IsLaunching) return Task.CompletedTask;
+        if (IsBusy) return Task.CompletedTask;
 
         var version = item.Version;
         var project = SelectedModProject?.Project;
@@ -86,7 +86,7 @@ public partial class MainViewModel
     [RelayCommand]
     private async Task ImportModpackAsync()
     {
-        if (IsBusy || IsLaunching) return;
+        if (IsBusy) return;
         if (ModpackFilePicker is null) return;
 
         var path = await ModpackFilePicker();

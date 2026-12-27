@@ -360,7 +360,7 @@ public partial class MainViewModel
     {
         if (SelectedRemoteVersion is not { } item ||
             SelectedOptiFineVersion is not { } selected ||
-            IsBusy || IsLaunching)
+            IsBusy)
         {
             return;
         }

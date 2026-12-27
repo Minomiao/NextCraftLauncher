@@ -670,7 +670,7 @@ public partial class MainViewModel
         if (SelectedRemoteVersion is not { } item ||
             _selectedIrisEntry is not { } iris ||
             _selectedIrisGroupKey is not { } groupKey ||
-            IsBusy || IsLaunching)
+            IsBusy)
         {
             return;
         }

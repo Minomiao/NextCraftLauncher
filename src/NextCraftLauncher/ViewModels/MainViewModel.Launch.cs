@@ -125,7 +125,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 return (854, 480, false);
         }
     }
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LaunchAsync()
     {
         // 正在扫描版本或已有一次启动正在进行时，点按钮不应该弹出“无法启动”。

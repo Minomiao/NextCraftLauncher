@@ -1,10 +1,10 @@
 # 版本设置页
 
 入口有两处：启动页的「版本设置」按钮，以及版本列表每行的「设置」。
-打开后标题栏显示版本名，左侧为 200px 的分栏，右侧为当前分栏的内容。
+打开后标题栏显示版本名，左侧为公共侧边栏组件（`Controls/SideBar`，宽 194），右侧为当前分栏的内容。
 
 ```
-设置 | Mod | 材质 | 导出
+设置 | Mod | 材质 | 光影 | 导出
 ```
 
 ## 设置
@@ -18,21 +18,29 @@
 | 文件夹 | 版本 / 存档 / Mod / 截图 四等分按钮，按隔离规则打开对应目录 |
 | 高级 | 「补全文件」与「删除版本」；删除项为红字与红描边，悬浮时填充实心 |
 
-图标选择器：展开后于原位展开最多 220 高的列表，16 个候选图标在列表内滚动；
+图标选择器：展开后于原位展开最多 220 高的列表，17 个候选图标（自动 + 12 个方块 + Fabric / NeoForge / 蜜脾 / Iris）在列表内滚动；
 选中后立即生效并收起，点击触发器同样收起，进入页面时强制复位为收起状态。
+选「自动」且版本目录有整合包图标（`NCL/icon.*`）时优先显示整合包图标，否则按加载器 / 版本类型显示。
 展开动画为 300ms 淡入与 8px 下移；左侧「图标」标签固定在 32 高的行内，不随内容移动。
 
-## Mod 与材质
+## Mod、材质与光影
 
-两个分栏均只读取当前版本的游戏目录（隔离规则见 [数据目录](data-directories.md)），扫描在后台线程执行：
+Mod / 材质 / 光影三个分栏均只读取当前版本的游戏目录（隔离规则见 [数据目录](data-directories.md)），
+扫描在后台线程执行：
 
-| 分栏 | 来源 | 过滤 | 备注 |
+| 分栏 | 启用位置 | 禁用位置 | 过滤 |
 | --- | --- | --- | --- |
-| Mod | `mods` | `.jar`、`.jar.disabled` | 禁用文件去掉 `.disabled` 后缀显示，副标题标注「已禁用」 |
-| 材质包 | `resourcepacks` | `.zip`、`.zip.disabled`、子文件夹 | 文件夹副标题显示「文件夹」 |
+| Mod | `mods` | `NCL/disabled/mods` | `.jar`（兼容旧 `.jar.disabled` 识别） |
+| 材质包 | `resourcepacks` | `NCL/disabled/resourcepacks` | `.zip`、子文件夹 |
+| 光影 | `shaderpacks` | `NCL/disabled/shaderpacks` | `.zip`、子文件夹 |
 
+- 启用 / 禁用是在原目录与 `NCL/disabled/<类型>` 之间移动文件或文件夹，三类内容共用游戏目录下的同一个 `NCL`；
+  移动后只就地更新这一项（含副标题）不重建列表，也不重推进场动画；
+- 已禁用的行整条压暗并显示灰色圆点，动作按钮只在行高亮时露出；
+- Mod 会读取元数据判断与当前版本加载器 / 游戏版本是否兼容（Sinytra Connector 按文件名识别），
+  不兼容的行整体右移并在前面加红点；
 - 标题右侧显示「共 N 个」；无内容时显示空态文字；
-- 每行包含两行文本：文件名与大小（B / KB / MB / GB）；
+- 每行包含两行文本：文件名与大小（B / KB / MB / GB），禁用时副标题带「已禁用 ·」，文件夹显示「文件夹」；
 - 列表数据刷新时（打开页面、切换分栏、重命名、扫描版本），视口内的行依次滑入。
 
 ## 导出
@@ -44,8 +52,9 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `Views/LaunchView.axaml` | 分栏与三个面板的布局 |
+| `Views/LaunchView.axaml` | 分栏与各面板的布局 |
 | `Views/LaunchView.axaml.cs` | 图标选择器的展开与收起、分栏与列表的进场动画 |
-| `ViewModels/MainViewModel.VersionSettings.cs` | 图标、文件夹、补全、导出、Mod / 材质扫描 |
-| `ViewModels/VersionContentItemViewModel.cs` | Mod / 材质包的列表项（名称、大小、禁用状态） |
+| `ViewModels/MainViewModel.VersionSettings.cs` | 图标、文件夹、补全、导出、Mod / 材质 / 光影扫描与禁用切换 |
+| `ViewModels/VersionContentItemViewModel.cs` | Mod / 材质包 / 光影的列表项（名称、大小、禁用、不兼容） |
 | `ViewModels/VersionSettingsSection.cs` | 分栏枚举 |
+| `Core/Mods/ModCompatibility.cs` | Mod 兼容性判断 |

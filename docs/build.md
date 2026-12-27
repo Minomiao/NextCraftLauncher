@@ -46,7 +46,7 @@ IconCache.cs(287,9):  warning CS0618: Bitmap.Save(string, int?) 已过时
 | 变量 | 用途 |
 | --- | --- |
 | `NCL_MS_CLIENT_ID` | 正版登录使用的 client ID；不设置则关闭正版登录 |
-| `NCL_CURSEFORGE_API_KEY` | CurseForge API Key；为空时只搜索 Modrinth |
+| `NCL_CURSEFORGE_API_KEY` | CurseForge API Key；供保留的 CurseForge 分支使用，当前内容页界面只开放 Modrinth |
 
 两个变量均在启动时读取，修改后需重启启动器。
 

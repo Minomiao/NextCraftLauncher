@@ -4,7 +4,15 @@
 
 - 默认 900×620，最小 820×540；
 - 标题栏高 52：左侧品牌 / 返回按钮与版本名，中间导航，右侧最小化与关闭；
-- 页面只有 `LaunchView`、`DownloadView`、`SettingsView`，内容区左右与底部留 16px、顶部 10px。
+- 页面只有 `LaunchView`、`DownloadView`、`SettingsView`。主窗口不给内容区统一内边距，由各页面自己控制：
+  启动页充满窗口（装饰才能贴边），下载页与版本管理页 `0,10,0,16`，设置页 `0,10,16,16`。
+  列表项通过自身右边距内缩，容器保持全宽，给进场动画的横向位移留出空间，不被裁切。
+
+## 侧边栏
+
+- 统一使用 `Controls/SideBar`（样式在 `App.axaml`）：总宽 194 = 左侧内缩 18 + 内容 176，
+  模板不裁切，子项可从左侧滑入而不被截断；版本管理页的游戏文件夹列表用 `wide`（234）。
+- 页内分栏导航继续使用 `Button.side`，`selected` 表示选中；各页面不得自行写死侧栏宽度。
 
 ## 文字
 
@@ -52,8 +60,15 @@
 | `iconPicker` | 图标选择器的收起态触发器 |
 | `side` | 页内左侧分栏导航（`selected` 表示选中） |
 | `accountTab` | 启动页的「正版 / 离线」切换 |
-| `rowAction` | 列表行内的「设置 / 删除」，默认透明、整行悬浮才出现 |
-| `folderAction` | 游戏文件夹列表里的整行操作 |
+| `rowAction` | 列表行内的「设置 / 删除」，默认透明、整行悬浮或选中才出现 |
+| `folderAction` | 游戏文件夹列表里的整行操作（含添加 / 导入） |
+| `importOption` | 添加游戏文件夹时展开的导入方式 |
+| `versionRow` | 下载版本 / 加载器 / 光影列表行，`selected` 表示选中；`loaderHeader` 为分组标题 |
+| `chip` | 详情页版本条的胶囊筛选格，`selected` 表示选中 |
+| `pager` | 结果翻页的上一页 / 下一页 |
+| `related` | 次级页面侧栏里的同批结果入口 |
+| `styleCard` | 设置 → 外观的启动页面样式卡片，`selected` 描强调色 |
+| `swatch` | 主题色圆形色块，`selected` 描当前色 |
 
 ## 弹窗层级
 
@@ -73,7 +88,8 @@
   → 在 `DispatcherPriority.Background` 中设终点。若顺序相反，“复位”本身会被播放为动画，表现为开头闪烁。
 - 同一轮内可能重复触发时，使用自增 `revision` 仅播放最后一次（见 `LaunchView.QueueVersionContentAnimation`）。
 - 下拉与折叠箭头使用全局 `IconView.chevron`，展开时旋转 90°，过渡 150ms。
-- 弹窗背景模糊为 450ms 的 `BlurEffect.Radius` 动画；`MessageCard` 另有上移与倾斜的出场动画。
+- 弹窗背景模糊为 450ms 的 `BlurEffect.Radius` 动画（半径 6，较轻）；`MessageCard` 另有上移与倾斜的出场动画。
+- 启动进度条的圆点下落、展开与进度填充在 `LaunchView.axaml.cs` 中代码驱动，同样遵守 `Motion.Reduced`。
 
 ### 减弱动画
 
@@ -96,11 +112,14 @@
 验证方式：将 `settings.json` 的 `ReduceMotion` 设为 `true` 后启动一次，确认无报错、
 无位移或缩放。开关仅影响此后播放的动画，正在播放的动画会自然结束。
 
-## 启动页装饰
+## 启动页装饰与实验性选项
 
-左下的版本轮播与右下的唱片默认隐藏。设置 → 实验性功能的「启动页装饰」打开后，
-设置 → 外观出现「页面样式」：简洁（默认）不显示，丰富显示两者。
-对应 `settings.json` 的 `ShowLaunchDecorations` 与 `LaunchPageStyle`。
+- 左下的版本轮播与右下的唱片默认隐藏。设置 → 实验性功能的「启动页装饰」打开后，
+  设置 → 外观出现「启动页面样式」：简洁（默认）不显示，丰富显示两者。
+  对应 `settings.json` 的 `ShowLaunchDecorations` 与 `LaunchPageStyle`。
+- 设置 → 实验性功能的「显示正版 / 离线切换」默认关闭，打开后启动页顶部才出现切换条
+  （`ShowAccountSwitch`）。
+- 启动页的其余行为见 [启动页](launch.md)。
 
 ## 书写规范
 
